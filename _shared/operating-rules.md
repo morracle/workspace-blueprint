@@ -32,3 +32,7 @@
 - State has one home per kind: a project's `STATE.md` is its durable memory; stage outputs and frontmatter show pipeline status; `handover/ACTIVE.md` is the session bridge. See `projects/STATE.md`.
 - Skills live once in the root `skills/` unless they are used by only one project (then `projects/<project>/skills/`). Every skill folder is listed in `skills/README.md`.
 - Structure method: `skills/icm-folder-structure/SKILL.md`.
+
+## Backup and sync
+
+GitHub holds the live repository for this workspace and its full change history. Google Drive stores a second, off-site copy as a daily dated zip of the workspace. Obsidian only opens this folder as a vault for reading and editing. Never let two tools live-sync the same folder, and keep secrets out of both the repository and its backups.
