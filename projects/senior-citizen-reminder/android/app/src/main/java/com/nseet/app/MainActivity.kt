@@ -65,6 +65,7 @@ class MainActivity : BaseActivity() {
     private lateinit var durationControls: LinearLayout
     private lateinit var knobWrap: LinearLayout
     private lateinit var knob: KnobView
+    private var knobSound: KnobSound? = null
     private lateinit var steppers: LinearLayout
     private lateinit var btnLess: TextView
     private lateinit var btnMore: TextView
@@ -154,6 +155,12 @@ class MainActivity : BaseActivity() {
         knobMinutes = clampMinutes(settings.defaultDuration)
         reminders = store.loadReminders()
         appliedSettings = settings
+        knobSound = try {
+            KnobSound(this)
+        } catch (e: Exception) {
+            AppLog.w("NseetKnob", "knob sounds unavailable", e)
+            null
+        }
         buildUi()
 
         if (savedInstanceState != null) {
@@ -220,6 +227,8 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        knobSound?.release()
+        knobSound = null
         tickHandler.removeCallbacksAndMessages(null)
         stopVoiceMeter()
         try {
@@ -390,7 +399,11 @@ class MainActivity : BaseActivity() {
             setPadding(dp(10f), dp(14f), dp(10f), dp(14f))
             background = Ui.pressable(
                 this@MainActivity,
-                Ui.gradient(this@MainActivity, withAlpha(palette.peri, 0.42f), withAlpha(palette.peri, 0.22f), 22f, 2f, palette.peri),
+                GlassBlockDrawable(
+                palette, density, 22f,
+                blend(palette.glassTop, palette.peri, 0.30f), blend(palette.glassBottom, palette.peri, 0.16f),
+                palette.peri, strokeDp = 2f, headerBand = false,
+            ),
                 withAlpha(palette.peri, 0.28f),
             )
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6f) }
@@ -519,6 +532,7 @@ class MainActivity : BaseActivity() {
                 knobMinutes = m
                 updateDurationUi()
             }
+            onDetent = { m, _, atEnd -> knobSound?.detent(settings, m, atEnd) }
         }
         knobWrap.addView(knob)
 
@@ -601,7 +615,7 @@ class MainActivity : BaseActivity() {
         })
         activeEmpty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.gradient(this@MainActivity, palette.glassTop, palette.glassBottom, 22f, 1.5f, palette.glassBorderSoft)
+            background = glassCard(22f, palette.glassBorderSoft, strokeDp = 1.5f)
             setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
         }
         activeEmpty.addView(tv(s(R.string.list_empty), 1.02f, true, palette.ink, Gravity.START))
@@ -617,7 +631,7 @@ class MainActivity : BaseActivity() {
 
         })
         historyEmpty = tv(s(R.string.list_noHistory), 1.0f, false, palette.inkSoft, Gravity.START).apply {
-            background = Ui.gradient(this@MainActivity, palette.glassTop, palette.glassBottom, 22f, 1.5f, palette.glassBorderSoft)
+            background = glassCard(22f, palette.glassBorderSoft, strokeDp = 1.5f)
             setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
         }
         col.addView(historyEmpty)
@@ -632,7 +646,7 @@ class MainActivity : BaseActivity() {
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 0.98f)
         v.background = Ui.pressable(
             this,
-            Ui.gradient(this, palette.well, palette.well, 100f, 2f, palette.glassBorderSoft),
+            WellDrawable(palette, density, 100f),
             palette.accentSoft,
         )
         v.setTextColor(palette.ink)
@@ -666,9 +680,14 @@ class MainActivity : BaseActivity() {
     // ---------------------------------------------------------------- duration & knob
 
     private fun setKnobMinutes(minutes: Int) {
+        val before = knobMinutes
         knobMinutes = clampMinutes(minutes)
         knob.minutes = knobMinutes
         updateDurationUi()
+        // Stepper buttons tick like the knob.
+        if (knobMinutes != before) {
+            knobSound?.detent(settings, knobMinutes, knobMinutes == MIN_MINUTES || knobMinutes == MAX_MINUTES)
+        }
     }
 
     private fun normalizeNumberInput() {
@@ -758,7 +777,15 @@ class MainActivity : BaseActivity() {
         val ink = if (recording) palette.goldInk else palette.accentInk
         btnMic.background = Ui.pressable(
             this,
-            Ui.solid(this, fill, 22f, 2f, fill),
+            keyOrFlat(
+                KeyDrawable(
+                    palette, density, 22f,
+                    lighten(fill, 0.10f), fill,
+                    if (recording) palette.lipGold else palette.lipMint,
+                    fill,
+                ),
+                Ui.solid(this, fill, 22f, 2f, fill),
+            ),
             withAlpha(ink, 0.22f),
         )
         micLabel.setTextColor(ink)
@@ -1145,7 +1172,7 @@ class MainActivity : BaseActivity() {
         typeface = Ui.typeface(true, settings.clearFont)
         setTextColor(palette.inkSoft)
         includeFontPadding = false
-        background = Ui.solid(this@MainActivity, palette.well, 100f, 1.5f, palette.glassBorderSoft)
+        background = WellDrawable(palette, density, 100f)
         setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
         layoutParams = ViewGroup.MarginLayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1158,7 +1185,7 @@ class MainActivity : BaseActivity() {
         val border = if (due) palette.danger else palette.glassBorder
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.gradient(this@MainActivity, palette.glassTop, palette.glassBottom, 22f, 2f, border)
+            background = glassCard(22f, border, strokeDp = 2f)
             setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
         }
 
@@ -1438,6 +1465,7 @@ class MainActivity : BaseActivity() {
         toast(msg)
         renderReminders()
         updateCountdownRing()
+        knobSound?.confirm(settings)
     }
 
     // ---------------------------------------------------------------- welcome & navigation

@@ -1,9 +1,10 @@
+
 package com.nseet.app
 
 /**
  * Pure decision logic for which feedback channels a user action should use.
  *
- * `feedbackMode` (see [Settings] / Model.kt ENUMS) is primarily the
+ * 'feedbackMode' (see [Settings] / Model.kt ENUMS) is primarily the
  * "when a reminder is due" style, but on 2026-12-31 the user chose to also
  * gate generic button-tap feedback by it:
  *  - [MODE_CHIME_VIBRATE] ("chime_vibrate"): chime + vibration
@@ -43,5 +44,71 @@ object FeedbackPolicy {
     fun forTap(mode: String, vibrateOnTap: Boolean): Channels {
         val base = forAlarm(mode)
         return base.copy(vibration = base.vibration && vibrateOnTap)
+    }
+
+    const val KNOB_WOODY = "woody"
+    const val KNOB_SOFT = "soft"
+    const val KNOB_GLASSY = "glassy"
+    const val KNOB_OFF = "off"
+
+    data class KnobChannels(
+        /** Play the knob tick / thunk / confirm sound. */
+        val sound: Boolean,
+        /** Play the short haptic tick. */
+        val haptic: Boolean,
+    )
+
+    /**
+     * Channels for one knob detent (and the Start reminder two-knock confirm).
+     *
+     * Sound follows the mode's chime channel (silent in [MODE_SPOKEN]), needs the
+     * phone ringer in normal mode, and is off when the "Knob sound" setting is
+     * [KNOB_OFF]. The haptic follows [vibrateOnTap], like selectionFeedback() in
+     * BaseActivity, so it still confirms in spoken mode.
+     */
+    fun forKnobTick(mode: String, vibrateOnTap: Boolean, knobSound: String, ringerNormal: Boolean): KnobChannels {
+        val chimeAllowed = forAlarm(mode).chime
+        return KnobChannels(
+            sound = chimeAllowed && ringerNormal && knobSound != KNOB_OFF,
+            haptic = vibrateOnTap,
+        )
+    }
+
+    /**
+     * Playback rate for a tick. Like the Really Good Scale intro's rising run, the
+     * pitch goes up one semitone (x2^(1/12), about +6%) per 5-minute step, and the
+     * run repeats every [KNOB_RISE_CYCLE] steps so the range stays capped
+     * (1.0 to about 1.19). 5 min starts at 1.0 (the ~660 Hz woody tick).
+     */
+    fun knobTickRate(minutes: Int): Float {
+        val step = ((minutes - MIN_MINUTES) / 5).coerceAtLeast(0)
+        val semi = step % KNOB_RISE_CYCLE
+        return Math.pow(2.0, semi / 12.0).toFloat()
+    }
+
+    /** Steps in one rising run before the tick pitch starts again. */
+    const val KNOB_RISE_CYCLE = 4
+}
+
+/**
+ * Limits how often knob ticks play during fast spins: at most one tick per
+ * [minIntervalMs]. Reaching an end (5 or 120 min) always plays, so the limit
+ * "thunk" is never dropped. Pure Kotlin; time is passed in.
+ */
+class TickRateLimiter(private val minIntervalMs: Long = 40L) {
+    private var lastMs: Long = Long.MIN_VALUE / 2
+
+    fun allow(nowMs: Long, atEnd: Boolean): Boolean {
+        if (atEnd) {
+            lastMs = nowMs
+            return true
+        }
+        if (nowMs - lastMs < minIntervalMs) return false
+        lastMs = nowMs
+        return true
+    }
+
+    fun reset() {
+        lastMs = Long.MIN_VALUE / 2
     }
 }

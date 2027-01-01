@@ -1,78 +1,82 @@
 ---
-title: "ICM alignment of workspace-blueprint"
+title: "Nseet glass v2 and knob ticks (branch design/glass-intensity)"
 status: active
 created: 2027-01-01
 updated: 2027-01-01
 tool: "Grok Bot"
 ---
 
-# Handover — ICM alignment of workspace-blueprint
+# Handover — Nseet glass v2 and knob ticks (branch design/glass-intensity)
 
-> Written by Grok Bot on 2027-01-01 after applying the five ICM alignment changes Morad approved. Previous handover: `handover/archive/2027-01-01-nseet-android-animation-picker-and-design-assets-wrap-2027-01-01.md`. Backup taken before any change: `C:\Users\Morad\Documents\Default Project\backups\workspace-blueprint-pre-icm-2027-01-01.zip` (2,596,825 B, excludes build/build_old/.gradle/node_modules/shots).
+> Written by Grok Bot on 2027-01-01 after building the glass intensity and knob tick spec. Previous handover: `handover/archive/2027-01-01-icm-alignment-of-workspace-blueprint.md`.
 
 ## Where things stand
-- The workspace now follows Jake Van Clief's ICM more closely: each project has one point of contact, each production stage has a contract, state has one home per kind, and `CLAUDE.md` is a short routing map.
-- `node tools/doctor.mjs`: 90 checks passed, 0 warnings, 0 errors (was 46 checks before the new ICM checks).
-- Nseet is unchanged by this session. The 06:07 build (`projects/senior-citizen-reminder/android/app/build/outputs/apk/debug/app-debug.apk`, 1,382,343 B) is still not restaged: `C:\Users\Morad\Downloads\Nseet-0.1.0-debug.apk` is still the 2026-12-31 build (1,058,489 B). Port 8790 is still listening (PID 8284) and serves the old staged APK.
+- **The glass v2 and knob tick work is on branch `design/glass-intensity`, not merged into `main`.** The branch was created from main `18d5ab9` and pushed to `origin/design/glass-intensity`. Morad reviews it at the next session.
+- Spec: `projects/senior-citizen-reminder/specs/glass-intensity-and-knob-ticks.spec.md`, status `implemented` (built on the branch, awaiting review).
+- `verify.ps1`: VERIFY OK, 38/38 unit tests (VoiceParser 18, FeedbackPolicy 8, KnobTickPolicy 12). Debug APK `projects/senior-citizen-reminder/android/app/build/outputs/apk/debug/app-debug.apk` = 1,394,526 B.
+- Phone APK not restaged: `C:\Users\Morad\Downloads\Nseet-0.1.0-debug.apk` is still the 2026-12-31 build (1,058,489 B). The portal on port 8790 was not touched.
+- Emulator `emulator-5554` (AVD `nseet35`) is running with the branch build installed.
 
 ## What changed this session
-- Git initialised and pushed to GitHub `morracle/workspace-blueprint` (`.gitignore` rewritten); daily Drive zip backup set up; workspace registered as an Obsidian vault.
-- Created `projects/robotics/CONTEXT.md` and `projects/senior-citizen-reminder/CONTEXT.md` (project entry: identity, folder map, routing table, state and skills locations).
-- Created `projects/robotics/STATE.md` and `projects/senior-citizen-reminder/STATE.md` with the per-project Now notes, table rows, open threads and decisions moved unchanged from `projects/STATE.md`.
-- Created `projects/robotics/skills/README.md` and `projects/senior-citizen-reminder/skills/README.md`.
-- Rewrote `projects/STATE.md` as a short index (17,531 B -> 2,957 B) with the state split, Now lines, a table linking each project's entry and state, and the workspace-level decisions.
-- Edited `projects/CONTEXT.md` to route to the project entries and describe the new project layout and state split.
-- Created stage contracts `production/briefs/CONTEXT.md`, `production/specs/CONTEXT.md`, `production/builds/CONTEXT.md`, `production/outputs/CONTEXT.md`; edited `production/CONTEXT.md` to link them.
-- Created `_shared/operating-rules.md` with the operating rules moved out of `CLAUDE.md`, plus ICM structure rules.
-- Edited `CLAUDE.md` (107 -> 88 lines): rules replaced by a link, folder map now includes `senior-citizen-reminder/`, `design_assets/`, `_shared/` and `archive/workspace-backup.zip`, production rows point at stage contracts, project rows point at project entries, new row for `icm-folder-structure`.
-- Edited `AGENTS.md` (points to the rules file) and `README.md` (map/room layers, both projects, `_shared/`, per-project STATE.md).
-- Edited `skills/README.md`: lists all 8 skills (the 7 existing plus `icm-folder-structure`).
-- Created `skills/icm-folder-structure/SKILL.md`.
-- Edited `skills/maintenance-loop/SKILL.md`: unattended runs now append to `projects/<project>/STATE.md` instead of `projects/STATE.md`.
-- Edited `tools/doctor.mjs`: added ICM structure checks.
-- Moved `workspace-backup.zip` from the root to `archive/workspace-backup.zip`.
-- `handover/ACTIVE.md`: this note (previous one archived by `tools/handover.mjs`).
+- Glass (`Theme.kt`, `BaseActivity.kt`, `MainActivity.kt`, `Widgets.kt`): sampled palette tokens; `GlassBlockDrawable` (header band, lit rim, inner wall line, bottom lip, static top sheen), `KeyDrawable` (chunky key with darker lip, presses down 3 dp), `WellDrawable`; knob gets a recessed well, gradient rim, inner wall circle and static specular crescent. All gradients, API 26+. High contrast stays flat (`glassFx = false`). Soft glows kept, no grid.
+- Contrast fix: dark header band darkened to `#284445` / `#203E3F` and dark `inkSoft` lightened to `#D4DFDC`, because the subtitle on the new header band measured 5.7:1; now 8.2:1.
+- Knob sounds: new `KnobSound.kt` (SoundPool, res/raw OGGs), `KnobView.onDetent`, `MainActivity` wiring; Start reminder plays the two-knock confirm. `FeedbackPolicy.kt`: `forKnobTick`, `knobTickRate` (one semitone per step, cycling every 4 steps), `TickRateLimiter` (40 ms, end knock always plays).
+- Sounds re-synthesized to match Morad's recording of the Really Good Scale intro: `design_assets/sounds/knob-ticks/` (WAV + OGG, script, README) and `android/app/src/main/res/raw/*.ogg`.
+- Setting: `Settings.knobSound` in `Model.kt`; Settings -> Reminder feedback -> Knob sound (Woody / Soft / Glassy / Off) in `SettingsActivity.kt`; strings via `prototype/src/i18n.js` + `node tools/gen-android-strings.mjs`.
+- Tests: new `android/app/src/test/java/com/nseet/app/KnobTickPolicyTest.kt` (12 tests).
+- Docs: `design_assets/really-good-scale/intro-sound-analysis.md` (new), `design_assets/really-good-scale/README.md`, `design_assets/README.md`, spec, `projects/senior-citizen-reminder/STATE.md`.
+- Screenshots: `design_assets/nseet-glass-v2/` (48 before/after shots, 6 side-by-side comparisons, README) and copies in `tools/shots/` (gitignored). Helper scripts `projects/senior-citizen-reminder/tools/nseet-glass-capture.ps1` and `nseet-knob-turn.ps1`.
 
 ## In flight
+- Morad has not reviewed the branch. Do not merge, restage or restart the portal until he decides.
 - Nseet: the user has not yet reviewed the five record animations; none chosen or removed.
 - Nseet: physical-phone test of the 2026-12-31 voice-note build is still unconfirmed.
-- Nseet: the 06:07 APK is not restaged and the portal still serves the old APK. Build/test gate status for the 06:07 build: Unknown - run `verify.ps1` before restaging.
-- The scheduled weekly maintenance automation prompt may still say to append to `projects/STATE.md`; only the skill text was updated.
+- Nseet: the 06:07 APK (and now the branch APK) is not restaged; the portal still serves the old staged APK.
+- Not checked: API 26 emulator look; listening on a phone speaker (emulator audio output was not audible/confirmed here; logcat shows SoundPool streams starting); ringer silent/vibrate and spoken-mode gating on a device (unit tests only).
 
 ## Next step
-1. Ask the user which of the five record animations to keep after trying them on the emulator (or phone). Remove or hide the rejected ones.
-2. Ask whether the 2026-12-31 build worked on the real phone (voice note record/playback, alarm playback).
-3. Run the gate: `powershell -ExecutionPolicy Bypass -File projects\senior-citizen-reminder\tools\verify.ps1` and `node tools/doctor.mjs`.
-4. Restage the 06:07 APK for the phone with `tools/prepare-phone-apk.ps1`, then restart the portal (it snapshots APK size at startup).
-5. Continue collecting liquid-glass references into `design_assets/` as the user shares them.
+1. Show Morad the branch build on the emulator and the comparisons in `design_assets/nseet-glass-v2/`, and ask the open questions below.
+2. After his decisions, adjust, rerun `powershell -ExecutionPolicy Bypass -File projects\senior-citizen-reminder\tools\verify.ps1`, and merge `design/glass-intensity` into main only if he approves.
+3. Ask which of the five record animations to keep.
+4. Ask whether the 2026-12-31 build worked on the real phone.
+5. Restage the approved APK with `tools/prepare-phone-apk.ps1` and restart the portal only when Morad asks.
 
 ## Read these first
-1. `CLAUDE.md` (map and routing table)
+1. `CLAUDE.md`
 2. `_shared/operating-rules.md`
-3. `projects/STATE.md` (index and state split)
-4. `projects/senior-citizen-reminder/CONTEXT.md` and `projects/senior-citizen-reminder/STATE.md`
-5. `handover/archive/2027-01-01-nseet-android-animation-picker-and-design-assets-wrap-2027-01-01.md` (Nseet details and gotchas)
-6. `skills/icm-folder-structure/SKILL.md`
+3. `projects/senior-citizen-reminder/STATE.md`
+4. `projects/senior-citizen-reminder/specs/glass-intensity-and-knob-ticks.spec.md`
+5. `design_assets/nseet-glass-v2/README.md`
+6. `design_assets/sounds/knob-ticks/README.md` and `design_assets/really-good-scale/intro-sound-analysis.md`
+7. `handover/archive/2027-01-01-nseet-android-animation-picker-and-design-assets-wrap-2027-01-01.md` (gotchas)
 
 ## Decisions and why
-- Project entry file is `CONTEXT.md`, matching the workspace's existing CONTEXT.md convention; project `README.md` stays the descriptive doc.
-- Operating rules moved to `_shared/operating-rules.md` (workspace-wide factory material) rather than `production/standards/`, which is production-specific.
-- `workspace-backup.zip` moved to `archive/` instead of only being mapped.
-- Decision log split by owner: project decisions live in each project's `STATE.md`; workspace-level decisions stay in `projects/STATE.md`. Every original line still exists (verified).
-- Production stage folders were not renamed to `01_`...`; order is carried by names and gates.
-- `CLAUDE.md` stays the canonical map and `AGENTS.md` the pointer, as before.
-- Backup split (approved 2027-01-01): GitHub `morracle/workspace-blueprint` (private) is the live repo and history; Google Drive folder `workspace-blueprint-backups` gets a daily dated zip at ~22:00 (Grok Bot routine); Obsidian only opens this folder as a vault. Never live-sync this folder with more than one tool. See `_shared/operating-rules.md` "Backup and sync".
-- Carried from before: default record animation stays jelly; zero AndroidX; mic is hold-to-record voice note only; the app is Nseet (user sometimes says "NCT").
+- Defaults until Morad decides: woody tick; Start reminder plays the two-knock confirm; soft glows kept (no grid); Knob sound setting added because it fit the existing choice-chip pattern and i18n pipeline.
+- Tick pitch rises one semitone per 5-minute step and restarts every 4 steps, matching the intro's rising run while keeping the range capped.
+- Sounds are original synthesis; the recording was used only as a reference.
+- Optional blur/AGSL extras skipped; gradient drawing works on every API level.
+- The intro's diagonal specular sweep is documented only, not implemented (static highlights requested; would need a Reduce motion path).
+- Carried: default record animation stays jelly; zero AndroidX; mic is hold-to-record voice note only.
 
 ## Gotchas / dead ends
-- Inline PowerShell mangles `$`, quotes and Arabic; write files with Node (UTF-8, no BOM).
-- `projects/STATE.md` is CRLF; the project STATE.md files are LF.
-- Workspace is under git (branch `main`, remote `origin` = https://github.com/morracle/workspace-blueprint.git). Commit and push after each session. Builds, APKs, `tools/shots/`, zips and `.env*` are gitignored. Pre-ICM rollback zip: `..\backups\workspace-blueprint-pre-icm-2027-01-01.zip`.
+- `adb shell input tap` on the Settings button did not open Settings on this emulator; DPAD_RIGHT then DPAD_CENTER did.
+- `adb shell am start -n com.nseet.app/.SettingsActivity` fails: the activity is not exported.
+- A plain `screencap` during `input swipe` on the knob interrupted the drag (knob showed 5 min). Use `screenrecord` and extract a frame (`nseet-knob-turn.ps1`).
+- Scroll the home screen with swipes at the left edge (x ~30); swipes in the middle turn the knob.
+- Inline PowerShell mangles `$`, quotes and Arabic; keep logic in ASCII `.ps1` files and write files with Node (UTF-8, no BOM).
 - Never hand-edit `strings.xml`; edit `i18n.js` and run `node tools/gen-android-strings.mjs`.
-- After every APK rebuild: `tools/prepare-phone-apk.ps1`, then restart the portal. Stop: `Get-NetTCPConnection -LocalPort 8790 -State Listen | % { Stop-Process -Id $_.OwningProcess -Force }`; start from `workspace-blueprint`: `node tools/apk-portal.mjs 8790`.
 - `{placeholder}` strings become `%1$s` - pass `.toString()`, never an Int.
+- Do not reintroduce per-tick view mutations when values are unchanged (breaks `uiautomator dump`).
+- After an approved APK rebuild: `tools/prepare-phone-apk.ps1`, then restart the portal. Not done here on purpose.
+- `.obsidian/` is untracked; do not commit it.
 
 ## Open questions for the user
+- Which tick does he prefer: woody, soft or glassy?
+- Should Start reminder play the two-knock confirm?
+- Add the faint background grid, or keep Nseet's soft glows?
+- Keep the "Knob sound" setting, or use one fixed tick?
+- Merge `design/glass-intensity` into main?
 - Which of the five record animations should stay?
 - Did the 2026-12-31 build work on the real phone (voice note record/playback, alarm playback)?
-- Should the new build be restaged to `Downloads` and the portal restarted now or after picking animations?
+- Should the new build be restaged to `Downloads` and the portal restarted now or after review?
+- The Really Good Scale intro knock sound is now confirmed from Morad's screen recording, so that earlier request is closed.

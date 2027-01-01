@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -56,6 +58,20 @@ data class Palette(
     val tick: Int,
     val track: Int,
     val isLight: Boolean,
+    // Glass v2 tokens (Really Good Scale study, sampled values). See
+    // design_assets/really-good-scale/palette.md.
+    val rimLight: Int,
+    val rimDeep: Int,
+    val innerWall: Int,
+    val specular: Int,
+    val lipMint: Int,
+    val lipGold: Int,
+    val lipPeri: Int,
+    val headerTop: Int,
+    val headerBottom: Int,
+    val goldGloss: Int,
+    /** False in high contrast: draw flat fills with plain borders, no lips or highlights. */
+    val glassFx: Boolean,
 )
 
 private fun c(hex: Long): Int = hex.toInt()
@@ -75,6 +91,10 @@ fun paletteFor(s: Settings): Palette {
             good = c(0xFF4DE38A), danger = c(0xFFFF6B61), dangerInk = c(0xFF000000), dangerSoft = c(0xFF3A0F0C),
             dial1 = c(0xFF1A1A1A), dial2 = c(0xFF101010), dial3 = c(0xFF050505),
             tick = c(0x99FFFFFF), track = c(0xFF333333), isLight = false,
+            rimLight = c(0xFFFFFFFF), rimDeep = c(0xFFFFFFFF), innerWall = 0,
+            specular = 0, lipMint = c(0xFFFFFFFF), lipGold = c(0xFFFFFFFF), lipPeri = c(0xFFFFFFFF),
+            headerTop = c(0xFF0A0A0A), headerBottom = c(0xFF0A0A0A), goldGloss = c(0xFFFFD400),
+            glassFx = false,
         )
     }
     if (s.mode == "light") {
@@ -91,22 +111,30 @@ fun paletteFor(s: Settings): Palette {
             good = c(0xFF15733A), danger = c(0xFFB3261E), dangerInk = c(0xFFFFFFFF), dangerSoft = c(0x1AB3261E),
             dial1 = c(0xFFFFFFFF), dial2 = c(0xFFE6F1ED), dial3 = c(0xFFCFE0DA),
             tick = c(0x520B2620), track = c(0xFFCDE0DA), isLight = true,
+            rimLight = c(0xFF3FA898), rimDeep = c(0xFF0B6557), innerWall = c(0x330E7C6B),
+            specular = c(0xB3FFFFFF), lipMint = c(0xFF085E53), lipGold = c(0xFF9A6A0C), lipPeri = c(0xFF3B4AA8),
+            headerTop = c(0xFFFFFFFF), headerBottom = c(0xFFE3F1EC), goldGloss = c(0xFFFFE3A8),
+            glassFx = true,
         )
     }
     // Dark glass (default)
     return Palette(
-        bg = c(0xFF081512), bg2 = c(0xFF0C1F1B),
-        glowMint = c(0x1A6FD9C4), glowGold = c(0x10F2C14E), glowPeri = c(0x148C9EF5),
-        glassTop = c(0xE014342E), glassBottom = c(0xE00E2823),
-        glassBorder = c(0xB36FD9C4), glassBorderSoft = c(0x526FD9C4),
-        well = c(0xBD030C0A), wellBorder = c(0x14FFFFFF),
-        ink = c(0xFFF7FBFA), inkSoft = c(0xFFB7C9C4), line = c(0x476FD9C4),
-        accent = c(0xFF6FD9C4), accentInk = c(0xFF04211C), accentSoft = c(0x296FD9C4),
-        gold = c(0xFFF2C14E), goldInk = c(0xFF1F1503), goldSoft = c(0x24F2C14E),
-        peri = c(0xFF8C9EF5), periInk = c(0xFFCDD5FF), periSoft = c(0x2E8C9EF5),
+        bg = c(0xFF081717), bg2 = c(0xFF0B1E1E),
+        glowMint = c(0x146FD9C4), glowGold = c(0x0CF2C14E), glowPeri = c(0x108DBAF2),
+        glassTop = c(0xF02C4949), glassBottom = c(0xF01A3839),
+        glassBorder = c(0xFF6FD9C4), glassBorderSoft = c(0x996FD9C4),
+        well = c(0xFF0A1E1F), wellBorder = c(0xFF173334),
+        ink = c(0xFFF7FBFA), inkSoft = c(0xFFD4DFDC), line = c(0x476FD9C4),
+        accent = c(0xFF6CD9CF), accentInk = c(0xFF04211C), accentSoft = c(0x296FD9C4),
+        gold = c(0xFFFFD06A), goldInk = c(0xFF081717), goldSoft = c(0x24F2C14E),
+        peri = c(0xFF8DBAF2), periInk = c(0xFFD6E6FC), periSoft = c(0x2E8C9EF5),
         good = c(0xFF86E06A), danger = c(0xFFFF7A6E), dangerInk = c(0xFF2A0805), dangerSoft = c(0x29FF7A6E),
-        dial1 = c(0xFF1E4F45), dial2 = c(0xFF0B2420), dial3 = c(0xFF05110F),
-        tick = c(0x57FFFFFF), track = c(0x1AFFFFFF), isLight = false,
+        dial1 = c(0xFF2C4949), dial2 = c(0xFF0F2425), dial3 = c(0xFF091B1C),
+        tick = c(0x8C6FD9C4), track = c(0x1AFFFFFF), isLight = false,
+            rimLight = c(0xFF86E0D7), rimDeep = c(0xFF4FB3A8), innerWall = c(0xFF1A3939),
+            specular = c(0x2EFFFFFF), lipMint = c(0xFF087573), lipGold = c(0xFFA87822), lipPeri = c(0xFF3F5A9E),
+            headerTop = c(0xFF284445), headerBottom = c(0xFF203E3F), goldGloss = c(0xFFFFDD95),
+            glassFx = true,
     )
 }
 
@@ -232,4 +260,249 @@ object Ui {
         RippleDrawable(ColorStateList.valueOf(rippleColor), bg, null)
 
     fun sp(ctx: Context, value: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, ctx.resources.displayMetrics)
+}
+
+// ============================================================================
+// Glass v2: thick polished glass drawn with gradients only (works on API 26+).
+// ============================================================================
+
+/**
+ * "Glass block" surface for cards and glass buttons:
+ *  - bottom lip in [Palette.rimDeep] under the face (depth),
+ *  - face: vertical gradient top -> bottom,
+ *  - optional lighter header band across the top (cards),
+ *  - static specular sheen from the top edge,
+ *  - darker inner wall line just inside the rim,
+ *  - rim stroke lit on top ([Palette.rimLight]) and deeper at the bottom ([Palette.rimDeep]).
+ * High contrast ([Palette.glassFx] false) draws the old flat fill with a plain border.
+ */
+class GlassBlockDrawable(
+    private val p: Palette,
+    private val density: Float,
+    private val radiusDp: Float,
+    private val top: Int,
+    private val bottom: Int,
+    private val border: Int,
+    private val strokeDp: Float = 2f,
+    private val headerBand: Boolean = true,
+    private val lip: Boolean = true,
+) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private val clip = Path()
+    private fun dp(v: Float) = v * density
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.width() <= 0 || b.height() <= 0) return
+        val r = dp(radiusDp)
+        val lipH = if (lip && p.glassFx) dp(3f) else 0f
+        val inset = dp(strokeDp) / 2f
+
+        if (!p.glassFx) {
+            rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.color = top
+            canvas.drawRoundRect(rect, r, r, paint)
+            if (strokeDp > 0f) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(strokeDp)
+                paint.color = border
+                canvas.drawRoundRect(rect, r, r, paint)
+            }
+            return
+        }
+
+        // Bottom lip.
+        if (lipH > 0f) {
+            rect.set(b.left + inset, b.top + lipH, b.right - inset, b.bottom - inset)
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.color = p.rimDeep
+            canvas.drawRoundRect(rect, r, r, paint)
+        }
+
+        // Face.
+        val faceBottom = b.bottom - lipH
+        rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), faceBottom)
+        clip.reset()
+        clip.addRoundRect(rect, r, r, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, top, bottom, Shader.TileMode.CLAMP)
+        canvas.drawRect(rect, paint)
+
+        // Header band: lighter slate across the top ~22% (at least 26 dp), fading into the face.
+        if (headerBand) {
+            val bandH = maxOf(dp(26f), rect.height() * 0.22f).coerceAtMost(rect.height() * 0.5f)
+            paint.shader = LinearGradient(
+                0f, rect.top, 0f, rect.top + bandH,
+                intArrayOf(p.headerTop, p.headerBottom, p.headerBottom and 0x00FFFFFF),
+                floatArrayOf(0f, 0.75f, 1f), Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(rect.left, rect.top, rect.right, rect.top + bandH, paint)
+        }
+
+        // Static specular sheen along the top edge.
+        if (Color.alpha(p.specular) > 0) {
+            val sheenH = minOf(dp(34f), rect.height() * 0.35f)
+            paint.shader = LinearGradient(0f, rect.top, 0f, rect.top + sheenH, p.specular, p.specular and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            canvas.drawRect(rect.left, rect.top, rect.right, rect.top + sheenH, paint)
+        }
+        paint.shader = null
+        canvas.restore()
+
+        // Inner wall line.
+        if (Color.alpha(p.innerWall) > 0) {
+            val wi = dp(strokeDp) + dp(1.5f)
+            rect.set(b.left + wi, b.top + wi, b.right - wi, faceBottom - wi)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(1f)
+            paint.color = p.innerWall
+            canvas.drawRoundRect(rect, (r - wi).coerceAtLeast(0f), (r - wi).coerceAtLeast(0f), paint)
+        }
+
+        // Lit rim.
+        rect.set(b.left + inset, b.top + inset, b.right - inset, faceBottom - inset)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(strokeDp)
+        val mid = if (Color.alpha(border) > 0) border else p.glassBorder
+        paint.shader = LinearGradient(
+            0f, rect.top, 0f, rect.bottom,
+            intArrayOf(p.rimLight, mid, p.rimDeep), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawRoundRect(rect, r, r, paint)
+        paint.shader = null
+    }
+
+    override fun isStateful(): Boolean = false
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * Chunky tactile key for primary actions: a darker same-hue lip, a bright face
+ * sitting on it, and a soft top sheen. When pressed the face moves down onto the
+ * lip. High contrast draws a flat fill with a plain border.
+ */
+class KeyDrawable(
+    private val p: Palette,
+    private val density: Float,
+    private val radiusDp: Float,
+    private val faceTop: Int,
+    private val faceBottom: Int,
+    private val lipColor: Int,
+    private val flatBorder: Int,
+) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private val clip = Path()
+    private var pressed = false
+    private fun dp(v: Float) = v * density
+
+    override fun isStateful(): Boolean = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        val now = state.contains(android.R.attr.state_pressed)
+        if (now == pressed) return false
+        pressed = now
+        invalidateSelf()
+        return true
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.width() <= 0 || b.height() <= 0) return
+        val r = dp(radiusDp)
+        if (!p.glassFx) {
+            val inset = dp(1f)
+            rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.color = faceTop
+            canvas.drawRoundRect(rect, r, r, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(2f)
+            paint.color = flatBorder
+            canvas.drawRoundRect(rect, r, r, paint)
+            return
+        }
+        val lipH = dp(5f)
+        // Lip (full shape, visible below the face).
+        rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = lipColor
+        canvas.drawRoundRect(rect, r, r, paint)
+
+        // Face.
+        val shift = if (pressed) dp(3f) else 0f
+        rect.set(b.left.toFloat(), b.top + shift, b.right.toFloat(), b.bottom - lipH + shift)
+        clip.reset()
+        clip.addRoundRect(rect, r, r, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, faceTop, faceBottom, Shader.TileMode.CLAMP)
+        canvas.drawRect(rect, paint)
+        val sheen = if (p.isLight) withAlpha(Color.WHITE, 0.45f) else withAlpha(Color.WHITE, 0.22f)
+        val sheenH = rect.height() * 0.45f
+        paint.shader = LinearGradient(0f, rect.top, 0f, rect.top + sheenH, sheen, sheen and 0x00FFFFFF, Shader.TileMode.CLAMP)
+        canvas.drawRect(rect.left, rect.top, rect.right, rect.top + sheenH, paint)
+        paint.shader = null
+        // Thin lit edge on top of the face.
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(1.5f)
+        paint.color = withAlpha(Color.WHITE, if (p.isLight) 0.55f else 0.35f)
+        canvas.drawRoundRect(rect, r, r, paint)
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/** Dark recessed "well" with a thin inner wall line, for inputs and number pills. */
+class WellDrawable(
+    private val p: Palette,
+    private val density: Float,
+    private val radiusDp: Float,
+) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private fun dp(v: Float) = v * density
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val r = dp(radiusDp)
+        val inset = dp(1f)
+        rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = p.well
+        canvas.drawRoundRect(rect, r, r, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(1.5f)
+        paint.color = if (p.glassFx) p.wellBorder else p.wellBorder
+        canvas.drawRoundRect(rect, r, r, paint)
+        if (p.glassFx) {
+            // Inner shadow line at the top of the well.
+            val wi = dp(3f)
+            rect.set(b.left + wi, b.top + wi, b.right - wi, b.bottom - wi)
+            paint.strokeWidth = dp(1f)
+            paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, withAlpha(Color.BLACK, if (p.isLight) 0.10f else 0.45f), 0x00000000, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(rect, (r - wi).coerceAtLeast(0f), (r - wi).coerceAtLeast(0f), paint)
+            paint.shader = null
+        }
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

@@ -71,6 +71,12 @@ class SettingsActivity : BaseActivity() {
                     R.string.settings_feedbackMode,
                     options = listOf("chime_vibrate", "spoken", "both_video", "chime_only"),
                 ),
+                RowDef.Choice(
+                    "knobSound",
+                    R.string.settings_knobSound,
+                    hint = R.string.settings_knobSoundHint,
+                    options = listOf("woody", "soft", "glassy", "off"),
+                ),
             ),
             R.string.settings_group_animations to listOf(
                 RowDef.Choice(
@@ -224,6 +230,7 @@ class SettingsActivity : BaseActivity() {
             row.key == "durationControl" -> settings.durationControl
             row.key == "feedbackMode" -> settings.feedbackMode
             row.key == "voiceAnimation" -> settings.voiceAnimation
+            row.key == "knobSound" -> settings.knobSound
             else -> ""
         }
         for (option in row.options) {
@@ -296,6 +303,12 @@ class SettingsActivity : BaseActivity() {
             "chime_only" -> R.string.settings_feedbackMode_chime_only
             else -> R.string.settings_feedbackMode_chime_vibrate
         }
+        "knobSound" -> when (option) {
+            "soft" -> R.string.settings_knobSound_soft
+            "glassy" -> R.string.settings_knobSound_glassy
+            "off" -> R.string.settings_knobSound_off
+            else -> R.string.settings_knobSound_woody
+        }
         "voiceAnimation" -> when (option) {
             "liquid" -> R.string.settings_voiceAnimation_liquid
             "light" -> R.string.settings_voiceAnimation_light
@@ -360,7 +373,7 @@ class SettingsActivity : BaseActivity() {
                 intent.putExtra(EXTRA_SCROLL, scroll.scrollY)
                 recreate()
             }
-            "defaultDuration", "feedbackMode", "durationControl", "voiceAnimation" -> {
+            "defaultDuration", "feedbackMode", "durationControl", "voiceAnimation", "knobSound" -> {
                 // Choice chips must reflect the new selection immediately without
                 // recreating the whole Activity; rebuild the list in place.
                 palette = paletteFor(settings)

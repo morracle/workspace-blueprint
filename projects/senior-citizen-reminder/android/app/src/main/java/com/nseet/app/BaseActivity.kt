@@ -176,12 +176,18 @@ abstract class BaseActivity : Activity() {
         val ripple: Int
         when (style) {
             Btn.PRIMARY -> {
-                bg = Ui.gradient(this, lighten(palette.accent, 0.22f), darken(palette.accent, 0.04f), 100f, 2f, palette.accent)
+                bg = keyOrFlat(
+                    KeyDrawable(palette, density, 100f, lighten(palette.accent, 0.22f), darken(palette.accent, 0.04f), palette.lipMint, palette.accent),
+                    Ui.gradient(this, lighten(palette.accent, 0.22f), darken(palette.accent, 0.04f), 100f, 2f, palette.accent),
+                )
                 fg = palette.accentInk
                 ripple = withAlpha(Color.WHITE, 0.22f)
             }
             Btn.GOLD -> {
-                bg = Ui.gradient(this, lighten(palette.gold, 0.18f), darken(palette.gold, 0.05f), 100f, 2f, palette.gold)
+                bg = keyOrFlat(
+                    KeyDrawable(palette, density, 100f, palette.goldGloss, palette.gold, palette.lipGold, palette.gold),
+                    Ui.gradient(this, lighten(palette.gold, 0.18f), darken(palette.gold, 0.05f), 100f, 2f, palette.gold),
+                )
                 fg = palette.goldInk
                 ripple = withAlpha(Color.BLACK, 0.18f)
             }
@@ -206,7 +212,10 @@ abstract class BaseActivity : Activity() {
                 ripple = withAlpha(Color.WHITE, 0.2f)
             }
             Btn.GLASS -> {
-                bg = Ui.gradient(this, palette.glassTop, palette.glassBottom, 100f, 2f, palette.glassBorderSoft)
+                bg = GlassBlockDrawable(
+                    palette, density, 100f, palette.glassTop, palette.glassBottom, palette.glassBorderSoft,
+                    strokeDp = 2f, headerBand = false,
+                )
                 fg = palette.ink
                 ripple = palette.accentSoft
             }
@@ -215,6 +224,15 @@ abstract class BaseActivity : Activity() {
         v.background = Ui.pressable(this, bg, ripple)
         v.alpha = if (v.isEnabled) 1f else 0.45f
     }
+
+    val density: Float get() = resources.displayMetrics.density
+
+    /** Chunky key look, except in high contrast where the old flat style stays. */
+    fun keyOrFlat(key: Drawable, flat: Drawable): Drawable = if (palette.glassFx) key else flat
+
+    /** Glass-block card background (header band, lit rim, inner wall, bottom lip). */
+    fun glassCard(radiusDp: Float = 26f, borderColor: Int = palette.glassBorder, top: Int = palette.glassTop, bottom: Int = palette.glassBottom, strokeDp: Float = 2f): Drawable =
+        GlassBlockDrawable(palette, density, radiusDp, top, bottom, borderColor, strokeDp)
 
     fun button(text: CharSequence, style: Btn = Btn.GLASS, onClick: () -> Unit): TextView {
         val v = TextView(this).apply {
@@ -273,7 +291,7 @@ abstract class BaseActivity : Activity() {
         strokeDp: Float = 2f,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = Ui.gradient(this@BaseActivity, top, bottom, radiusDp, strokeDp, borderColor)
+        background = glassCard(radiusDp, borderColor, top, bottom, strokeDp)
         setPadding(dp(cardPadDp), dp(cardPadDp), dp(cardPadDp), dp(cardPadDp))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
@@ -284,13 +302,13 @@ abstract class BaseActivity : Activity() {
         bottom: Int = palette.glassBottom,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = Ui.gradient(this@BaseActivity, top, bottom, 30f, 2f, borderColor)
+        background = glassCard(30f, borderColor, top, bottom, 2f)
         setPadding(dp(24f), dp(24f), dp(24f), dp(24f))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
     fun styleInput(et: EditText, mult: Float = 1.25f) {
-        et.background = Ui.gradient(this, palette.well, palette.well, 18f, 2f, palette.wellBorder)
+        et.background = WellDrawable(palette, density, 18f)
         et.setTextColor(palette.ink)
         et.setHintTextColor(withAlpha(palette.inkSoft, 0.85f))
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * mult)
