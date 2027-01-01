@@ -55,7 +55,7 @@ Before real work, replace the starter content in:
 
 | Layer | What | Where | When it loads |
 |---|---|---|---|
-| 1 — Map | Folder map, naming conventions, routing table; links to the operating rules in `_shared/operating-rules.md` | `CLAUDE.md` | Every session |
+| 1 — Map | Folder map, naming conventions, routing table; links to the operating rules in `_shared/operating-rules.md` | `CLAUDE.md` | Interactive sessions |
 | 2 — Room | Purpose, load rules, process, skills; live focus and decisions. Projects (`projects/<project>/CONTEXT.md`) and production stages (`production/<stage>/CONTEXT.md`) have their own contracts | `<workspace>/CONTEXT.md`, `STATE.md` | When working in that workspace / resuming |
 | 3 — Work | The actual artifacts and assets | `writing-room/`, `production/`, `community/`, `projects/`, `inbox/`, `design_assets/`, `archive/` | Only the files the task needs |
 
@@ -99,7 +99,7 @@ non-Claude agents that points them at `CLAUDE.md`.
 | Explicit operating rules in `CLAUDE.md` | Write boundaries: never edit `final`/`published` or `archive/` without being asked, ask before moving/deleting, secrets never live here. |
 | Skills with real bodies in `skills/` | Local `humanizer` and `doc-coauthoring` are written out as usable procedures, not just named; the routing table and doctor keep references honest. |
 | `production/outputs` verification table | Makes "done" checkable: each acceptance criterion gets a result and evidence. |
-| `handover/` + `skills/handover/` + `tools/handover.mjs` | Cross-AI session continuity: one plain-markdown active handover plus an archive; the next agent reads it first, verifies against disk, and continues from "Next step" — whichever AI wrote it. |
+| `handover/` + `skills/handover/` + `tools/handover.mjs` | Cross-AI session continuity: one plain-markdown active handover plus an archive; the next interactive session reads it first, verifies against disk, and continues from "Next step" — whichever AI wrote it. |
 | `AGENTS.md` | Entry point for non-Claude agents (Codex, Gemini CLI, Cursor, ...); points to `CLAUDE.md` and the handover instead of duplicating the map. |
 
 ## Handover between AIs
@@ -117,7 +117,8 @@ problem, and they don't depend on any one vendor:
    dead ends, open questions. Keep it under ~120 lines.
 3. **Next AI starts:** `AGENTS.md` (or `CLAUDE.md` for Claude) tells it to read
    `handover/ACTIVE.md` first, open only the listed files, verify one thing against
-   disk, and continue from "Next step".
+   disk, and continue from "Next step". Repeating jobs and routines instead load
+   only their own instructions and state file (`_shared/bots/token-efficiency.md`).
 
 `doctor` checks the active handover's frontmatter and required sections, plus the
 archive naming and frontmatter.

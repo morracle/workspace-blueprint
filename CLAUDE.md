@@ -8,9 +8,9 @@ Read this file first. It is the **only** file loaded automatically. Everything e
 2. **Layer 2 — Room context.** Each workspace has a `CONTEXT.md` (purpose, process, what to load / skip) and a `STATE.md`. Each project under `projects/` and each production stage has its own `CONTEXT.md` contract. Read the `CONTEXT.md` for where you are working before you start.
 3. **Layer 3 — The work.** The actual files in folders. Load only what the task needs.
 
-**Operating rules:** [_shared/operating-rules.md](_shared/operating-rules.md). Read them at the start of a session, along with your own job card in [_shared/bots/](_shared/bots/README.md) and [_shared/bots/permissions.md](_shared/bots/permissions.md). In short: route before you read, load the smallest set of files, ask before deleting or moving work, keep secrets out, and run `node tools/doctor.mjs` after structural changes.
+**Operating rules:** [_shared/operating-rules.md](_shared/operating-rules.md). Read them at the start of an interactive session, along with your own job card in [_shared/bots/](_shared/bots/README.md) and [_shared/bots/permissions.md](_shared/bots/permissions.md). In short: route before you read, load the smallest set of files, ask before deleting or moving work, keep secrets out, and run `node tools/doctor.mjs` after structural changes.
 
-**Token efficiency:** Every bot reads [_shared/bots/token-efficiency.md](_shared/bots/token-efficiency.md). Repeating jobs start fresh with only their instructions and state file, as described there.
+**Token efficiency:** Every bot reads [_shared/bots/token-efficiency.md](_shared/bots/token-efficiency.md). Repeating jobs and routines start fresh with only their instructions and state file, as described there, and skip the global handover.
 
 **Where state lives:** loop runs: `_shared/bots/state/<job>.md`; a project's `STATE.md` is its durable memory; production stage outputs and frontmatter show pipeline status; `handover/ACTIVE.md` is the session bridge. `projects/STATE.md` is an index.
 

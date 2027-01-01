@@ -17,7 +17,7 @@ One bot, one job. Each bot has one job card with exactly five lines:
 - **Never:** what the bot must not do.
 - **Ask me first:** what needs Morad's approval before the bot acts.
 
-At session start, each agent reads its own card and [permissions.md](permissions.md). Helpers and coding agents use the card of the bot they work for. If a bot has no card, it asks Morad.
+At the start of an interactive session, each agent reads its own card and [permissions.md](permissions.md). Repeating jobs and routines load only their own instructions and state file, per [token-efficiency.md](token-efficiency.md); their instructions must include or point to the relevant permission limits. Helpers and coding agents use the card of the bot they work for. If a bot has no card, it asks Morad.
 
 Every current and future bot must read and follow [token-efficiency.md](token-efficiency.md), which defines `state/` and `logs/`. For repeating jobs, use the fresh-run procedure described there.
 

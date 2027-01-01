@@ -304,6 +304,11 @@ if (manifest) {
         if (exists(st) && !/^Updated:\s*\d{4}-\d{2}-\d{2}\s*$/m.test(read(st))) {
           fail(`projects/${entry.name}/STATE.md is missing an "Updated: YYYY-MM-DD" line`);
         } else if (exists(st)) ok();
+        if (exists(st)) {
+          const bytes = fs.statSync(st).size;
+          if (bytes > 6 * 1024) warn(`projects/${entry.name}/STATE.md is ${bytes} bytes (over 6 KB); keep it as a short index and move detailed history to projects/${entry.name}/archive/YYYY-MM-DD-<slug>.md`);
+          else ok();
+        }
       }
     }
 

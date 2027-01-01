@@ -51,7 +51,7 @@ to act.
 
 ## Mode B — Resume from a handover (start of session / new AI takes over)
 
-1. Read the map (`CLAUDE.md` or `AGENTS.md`), then read `handover/ACTIVE.md` if it exists with `status: active`. It comes before any workspace context.
+1. For interactive sessions, read the map (`CLAUDE.md` or `AGENTS.md`), then read `handover/ACTIVE.md` if it exists with `status: active`. It comes before any workspace context. Repeating jobs and routines instead load only their own instructions and state file ([`_shared/bots/token-efficiency.md`](../../_shared/bots/token-efficiency.md)).
 2. Open only the files under "Read these first"; use the routing table for anything else. Do not scan the whole tree.
 3. **Verify before trusting.** Files may have changed since the handover. Run the quick check it names (for example `node tools/doctor.mjs`, tests, or `git status`), or inspect the one or two files central to the next step. If the handover conflicts with what is on disk, trust the disk and say so.
 4. Restate briefly to the user: where things stand and the next step you are about to take. Ask only if something is genuinely blocked or contradictory.

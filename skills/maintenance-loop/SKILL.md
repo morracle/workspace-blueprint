@@ -26,7 +26,7 @@ Repeat until a **full pass finds nothing new**, then do one final green run.
 
 ### 0. Scope and safety
 - Identify the project root, stack, package manager, and its build/test/run commands.
-- Read the project's `README` / `CONTEXT.md` / `STATE.md` and the active handover.
+- Read the project's `README` / `CONTEXT.md` / `STATE.md` and, in an interactive session, the active handover. Repeating runs start with only their own instructions and state file, then read the project files needed for the checks.
 - Never delete user data; use temp directories; do not commit/push unless the
   project's documented workflow expects it.
 
@@ -101,8 +101,10 @@ fix those failures first.
   silently (test or explicit smoke note).
 
 ### 7. Record
-- Append findings and fixes to the project's `STATE.md` and the active
-  `handover/ACTIVE.md`: symptom, root cause, fix, verification, residual risks.
+- Append findings and fixes to the project's `STATE.md` and, in an interactive
+  session, the active `handover/ACTIVE.md`: symptom, root cause, fix, verification,
+  residual risks. Repeating runs put full details in their own report or log and
+  append only a short dated bullet to the project's `STATE.md`.
 - If a new reusable check/script was added, reference it from the project
   README and (when cross-project) from this skill or the relevant skill.
 

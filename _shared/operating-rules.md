@@ -2,10 +2,11 @@
 
 > Moved out of `CLAUDE.md` on 2027-01-01 (ICM alignment) so the map stays a short routing file. The rules below are unchanged. `CLAUDE.md` links here; these rules apply to every agent and every workspace.
 
-- Start of session: after `CLAUDE.md`, if `handover/ACTIVE.md` exists with `status: active`, read it and follow its "Read these first" list before anything else.
+- Start of an interactive session: after `CLAUDE.md`, if `handover/ACTIVE.md` exists with `status: active`, read it and follow its "Read these first" list before anything else.
+- Repeating jobs and routines: load only the job's own instructions and its state file, as described in [`_shared/bots/token-efficiency.md`](bots/token-efficiency.md). Do not load the global handover; read other files only if the job itself needs them.
 - Route before you read. Use the routing table in `CLAUDE.md`; do not scan the whole tree.
 - Load the smallest set of files that can do the task. Skip what the row says to skip.
-- End of session / switching AI / context nearly full: use the `handover` skill to write `handover/ACTIVE.md`.
+- End of an interactive session / switching AI / context nearly full: use the `handover` skill to write `handover/ACTIVE.md`. Repeating jobs instead update their own state file and append to their own log.
 - Code work is never "done" at the first green build: before handover on any software project, run the `maintenance-loop` skill once (verify gate → static audit → runtime smoke → bug-class sweep → fix → re-verify). During a session, when the user asks for a bug/maintenance/QA pass or says "find and fix", run that loop autonomously and only stop for destructive actions, external side effects, product decisions, or missing devices/credentials.
 - Loop state and append-only loop logs follow [`_shared/bots/token-efficiency.md`](bots/token-efficiency.md) and need no frontmatter.
 - Every other artifact starts with YAML frontmatter: `title`, `status`, `created`,

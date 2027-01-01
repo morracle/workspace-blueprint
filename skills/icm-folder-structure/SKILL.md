@@ -156,7 +156,7 @@ Keep `CONTEXT.md` files under about 80 lines and reference files under about 200
 ## Session start: how an agent reads the structure
 
 1. Read the root entry file (`AGENTS.md`, or the pointer file that leads to it).
-2. If the map names an active handover or state note, read it and open only the files it lists.
+2. In an interactive session, if the map names an active handover or state note, read it and open only the files it lists. Repeating jobs and routines start with only their own instructions and state file.
 3. Match the task to a routing row. Go to the named project or stage and read its `CONTEXT.md`.
 4. Load only the inputs, references and skills the contract lists. Skip what it says to skip.
 5. Do the work, write outputs where the contract says, run the check, and stop there for review.

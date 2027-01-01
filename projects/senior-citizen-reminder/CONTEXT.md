@@ -10,7 +10,7 @@ This file is the project's one point of contact: start here, then load only what
 |---|---|
 | [`CONTEXT.md`](CONTEXT.md) | this entry: map, routing, state and skills locations |
 | [`README.md`](README.md) | what it is, status, how to run and build, next steps |
-| [`STATE.md`](STATE.md) | durable memory: Now, status, open threads, decisions |
+| [`STATE.md`](STATE.md) | durable memory: current status, open decisions, constraints, and links to archived history |
 | [`RESEARCH.md`](RESEARCH.md) | research findings and sources |
 | [`android/`](android/README.md) | native Android app (Kotlin, `com.nseet.app`); see `android/README.md` |
 | [`prototype/`](prototype/README.md) | zero-dependency web/PWA prototype; source of the shared strings (`prototype/src/i18n.js`) |
@@ -24,7 +24,7 @@ This file is the project's one point of contact: start here, then load only what
 
 | Task | Load | Skip | Skills |
 |---|---|---|---|
-| Resume work / check status | `STATE.md`, [`../../handover/ACTIVE.md`](../../handover/ACTIVE.md) | code, `docs/` | - |
+| Resume work / check status | `STATE.md`; interactive sessions also [`../../handover/ACTIVE.md`](../../handover/ACTIVE.md) | code, `docs/` | - |
 | Change the Android app | `STATE.md`, `android/README.md`, the Kotlin files you touch | `prototype/` unless strings change, `docs/` | maintenance-loop |
 | Change strings (AR/EN) | `prototype/src/i18n.js`, then run `node tools/gen-android-strings.mjs` | hand-editing `strings.xml` | - |
 | Build, test or verify | `tools/README.md`, `tools/verify.ps1` | - | maintenance-loop |
