@@ -79,6 +79,24 @@ From [luongnv89/sleek-ui](https://github.com/luongnv89/sleek-ui/tree/b03c050b2e9
 | [apply-design-system](apply-design-system/SKILL.md) | Re-skin an app or site from a design-system file or URL, mapped onto the project's own theme (written by us, inspired by sleek-ui) |
 | [design-extractor](design-extractor/SKILL.md) | Turn a screenshot or website into a reusable design-system JSON and apply prompt (adapted from sleek-ui) |
 
+## Resources discovered through @csaba_kissi
+
+Original summaries and pointer indexes written for this workspace, from [@csaba_kissi's X post](https://x.com/csaba_kissi/status/2138931345061715979). Each one links to its design notes.
+
+| Skill | Use when |
+|---|---|
+| [useanimations](useanimations/SKILL.md) | Choose and add animated icons or icon-button micro-interactions on web, Android or Compose ([useAnimations](https://useanimations.com), MIT) |
+| [diagram-design](diagram-design/SKILL.md) | Create or redraw a self-contained HTML/SVG diagram using the [upstream diagram-design skill](https://github.com/cathrynlavery/diagram-design) (MIT) |
+| [mattpocock-skills](mattpocock-skills/SKILL.md) | See which [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) skills are not yet imported and whether to import them; pointer index only |
+| [modern-web-guidance](modern-web-guidance/SKILL.md) | Find and apply Chrome's web platform guides, or translate an accessible web pattern into Android UI ([GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance), Apache-2.0 code and CC BY 4.0 docs) |
+| [minimal-gallery](minimal-gallery/SKILL.md) | Turn a few curated references from [Minimal Gallery](https://minimal.gallery) into an original visual brief (our own notes; the site is personal use only) |
+
+## Combo commands
+
+| Skill | Use when |
+|---|---|
+| [combo-commands](combo-commands/SKILL.md) | Morad or another bot uses a short trigger such as `ingest`, or asks to list or explain the combo commands (defined by Morad on 2027-01-02) |
+
 Every skill named in the routing table ships with a body in this folder; none are
 assumed to come from the agent's own library. If your agent provides a skill you
 want to route to without bundling it here, add its name to `externalSkills` in

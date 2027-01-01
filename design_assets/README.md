@@ -2,7 +2,7 @@
 title: Design Assets
 status: draft
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [nseet, design, android]
 ---
 
@@ -22,3 +22,8 @@ Add new items here as we discover them (screenshots, notes, code snippets, links
 | [sounds/knob-ticks/README.md](sounds/knob-ticks/README.md) | Original synthesized knob ticks (woody, soft, glassy), end thunk, two-knock confirm, plus the generator script and audition reel |
 | [../projects/senior-citizen-reminder/specs/glass-intensity-and-knob-ticks.spec.md](../projects/senior-citizen-reminder/specs/glass-intensity-and-knob-ticks.spec.md) | Implementation spec for the glass intensity pass and knob ticks (draft, awaiting approval) |
 | [research/sleek-ui/README.md](research/sleek-ui/README.md) | Study of luongnv89/sleek-ui (Apache-2.0): design-system JSON catalog applied by agents from one URL, the design.v1 token format, relevant themes (Deep Ocean, Glassmorphic, Neo Brutalist, Warm SaaS, Swiss Clean) with verbatim copies in research/sleek-ui/themes/, limits found, and ideas for Nseet |
+| [useanimations/README.md](useanimations/README.md) | [useAnimations](https://useanimations.com) (MIT): animated icon interactions, accessible button patterns, and Android adaptation |
+| [diagram-design/README.md](diagram-design/README.md) | [Diagram Design](https://diagramdesign.dev) (MIT): editorial diagram rules for hierarchy, color, layout, and static-first motion |
+| [mattpocock-skills/README.md](mattpocock-skills/README.md) | [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): engineering design principles for alignment, prototyping, deep modules, and feedback |
+| [modern-web-guidance/README.md](modern-web-guidance/README.md) | [Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance) (Apache-2.0 code, CC BY 4.0 docs): content-first layout, accessible color, motion, native components, and shaders |
+| [minimal-gallery/README.md](minimal-gallery/README.md) | [Minimal Gallery](https://minimal.gallery) (no open license, personal use only): our own observations of minimal gallery styling and browsing structure, with reuse restrictions |
