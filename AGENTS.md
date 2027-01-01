@@ -4,7 +4,7 @@ This workspace works with any file-reading AI agent — Codex, Gemini CLI, Curso
 Claude Code, or anything else. `CLAUDE.md` is the single source of truth for how
 the workspace is organized, regardless of which agent you are.
 
-1. Read `CLAUDE.md` first: the map, naming and routing table. The operating rules it links to are in `_shared/operating-rules.md`.
+1. Read `CLAUDE.md` first: the map, naming and routing table. At session start, read `_shared/operating-rules.md`, your own job card in `_shared/bots/`, and `_shared/bots/permissions.md`.
 2. If `handover/ACTIVE.md` exists with `status: active`, read it next and follow
    its "Read these first" list before opening anything else.
 3. Load only the files the routing table names for the task.

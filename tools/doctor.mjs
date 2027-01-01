@@ -388,6 +388,33 @@ if (manifest) {
     }
   }
 
+  // --- Bot job cards -----------------------------------------------------------
+  {
+    const required = [
+      "README.md", "grok-bot.md", "agent-skills-brain.md", "permissions.md",
+      "mistakes-to-rules.md", "mistake-log.md", "handoffs.md", "weekly-review.md",
+    ];
+    const botsDir = path.join(root, "_shared", "bots");
+    for (const name of required) {
+      const p = path.join(botsDir, name);
+      if (!exists(p) || read(p).trim().length === 0) fail(`_shared/bots/${name} is missing or empty`);
+      else ok();
+    }
+    const supporting = new Set(required.filter((n) => n !== "grok-bot.md" && n !== "agent-skills-brain.md"));
+    const cardFields = ["Job", "Inputs/triggers", "Output", "Never", "Ask me first"];
+    if (isDir(botsDir)) {
+      for (const entry of fs.readdirSync(botsDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith(".md") || supporting.has(entry.name)) continue;
+        const text = read(path.join(botsDir, entry.name));
+        const missing = cardFields.filter((f) => !text.split(/\r?\n/).some((l) => l.startsWith(`- **${f}:**`)));
+        if (missing.length) fail(`_shared/bots/${entry.name} is missing job card field(s): ${missing.join(", ")}`);
+        else ok();
+      }
+    }
+    if (!isDir(path.join(botsDir, "reviews"))) fail("_shared/bots/reviews/ folder is missing");
+    else ok();
+  }
+
 // --- Report ------------------------------------------------------------------
 console.log(`Workspace doctor — ${root}`);
 console.log("");

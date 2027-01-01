@@ -8,7 +8,7 @@ Read this file first. It is the **only** file loaded automatically. Everything e
 2. **Layer 2 — Room context.** Each workspace has a `CONTEXT.md` (purpose, process, what to load / skip) and a `STATE.md`. Each project under `projects/` and each production stage has its own `CONTEXT.md` contract. Read the `CONTEXT.md` for where you are working before you start.
 3. **Layer 3 — The work.** The actual files in folders. Load only what the task needs.
 
-**Operating rules:** [_shared/operating-rules.md](_shared/operating-rules.md). Read them at the start of a session. In short: route before you read, load the smallest set of files, ask before deleting or moving work, keep secrets out, and run `node tools/doctor.mjs` after structural changes.
+**Operating rules:** [_shared/operating-rules.md](_shared/operating-rules.md). Read them at the start of a session, along with your own job card in [_shared/bots/](_shared/bots/README.md) and [_shared/bots/permissions.md](_shared/bots/permissions.md). In short: route before you read, load the smallest set of files, ask before deleting or moving work, keep secrets out, and run `node tools/doctor.mjs` after structural changes.
 
 **Where state lives:** a project's `STATE.md` is its durable memory; production stage outputs and frontmatter show pipeline status; `handover/ACTIVE.md` is the session bridge. `projects/STATE.md` is an index.
 
@@ -19,7 +19,7 @@ CLAUDE.md                 <- Layer 1 map (this file)
 AGENTS.md                 <- entry point for non-Claude agents (points here)
 README.md                 <- human overview
 workspace.json            <- manifest used by tools/doctor.mjs
-_shared/                  <- operating-rules.md (rules moved out of this map)
+_shared/                  <- operating-rules.md (rules moved out of this map), bots/ (job cards)
 handover/                 <- ACTIVE.md + archive/ (session handover between AIs)
 inbox/                    <- unfiled captures (drop zone, no naming rule)
 design_assets/            <- Nseet UI/UX references (drop zone, no naming rule)
