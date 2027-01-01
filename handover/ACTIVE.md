@@ -16,6 +16,7 @@ tool: "Grok Bot"
 - Nseet is unchanged by this session. The 06:07 build (`projects/senior-citizen-reminder/android/app/build/outputs/apk/debug/app-debug.apk`, 1,382,343 B) is still not restaged: `C:\Users\Morad\Downloads\Nseet-0.1.0-debug.apk` is still the 2026-12-31 build (1,058,489 B). Port 8790 is still listening (PID 8284) and serves the old staged APK.
 
 ## What changed this session
+- Git initialised and pushed to GitHub `morracle/workspace-blueprint` (`.gitignore` rewritten); daily Drive zip backup set up; workspace registered as an Obsidian vault.
 - Created `projects/robotics/CONTEXT.md` and `projects/senior-citizen-reminder/CONTEXT.md` (project entry: identity, folder map, routing table, state and skills locations).
 - Created `projects/robotics/STATE.md` and `projects/senior-citizen-reminder/STATE.md` with the per-project Now notes, table rows, open threads and decisions moved unchanged from `projects/STATE.md`.
 - Created `projects/robotics/skills/README.md` and `projects/senior-citizen-reminder/skills/README.md`.
@@ -60,13 +61,13 @@ tool: "Grok Bot"
 - Decision log split by owner: project decisions live in each project's `STATE.md`; workspace-level decisions stay in `projects/STATE.md`. Every original line still exists (verified).
 - Production stage folders were not renamed to `01_`...`; order is carried by names and gates.
 - `CLAUDE.md` stays the canonical map and `AGENTS.md` the pointer, as before.
-- Workspace not put under git (not part of the approved changes).
+- Backup split (approved 2027-01-01): GitHub `morracle/workspace-blueprint` (private) is the live repo and history; Google Drive folder `workspace-blueprint-backups` gets a daily dated zip at ~22:00 (Grok Bot routine); Obsidian only opens this folder as a vault. Never live-sync this folder with more than one tool. See `_shared/operating-rules.md` "Backup and sync".
 - Carried from before: default record animation stays jelly; zero AndroidX; mic is hold-to-record voice note only; the app is Nseet (user sometimes says "NCT").
 
 ## Gotchas / dead ends
 - Inline PowerShell mangles `$`, quotes and Arabic; write files with Node (UTF-8, no BOM).
 - `projects/STATE.md` is CRLF; the project STATE.md files are LF.
-- No git repo: the pre-change backup zip is the rollback point.
+- Workspace is under git (branch `main`, remote `origin` = https://github.com/morracle/workspace-blueprint.git). Commit and push after each session. Builds, APKs, `tools/shots/`, zips and `.env*` are gitignored. Pre-ICM rollback zip: `..\backups\workspace-blueprint-pre-icm-2027-01-01.zip`.
 - Never hand-edit `strings.xml`; edit `i18n.js` and run `node tools/gen-android-strings.mjs`.
 - After every APK rebuild: `tools/prepare-phone-apk.ps1`, then restart the portal. Stop: `Get-NetTCPConnection -LocalPort 8790 -State Listen | % { Stop-Process -Id $_.OwningProcess -Force }`; start from `workspace-blueprint`: `node tools/apk-portal.mjs 8790`.
 - `{placeholder}` strings become `%1$s` - pass `.toString()`, never an Int.
@@ -75,4 +76,3 @@ tool: "Grok Bot"
 - Which of the five record animations should stay?
 - Did the 2026-12-31 build work on the real phone (voice note record/playback, alarm playback)?
 - Should the new build be restaged to `Downloads` and the portal restarted now or after picking animations?
-- Should the workspace be put under git for safer restructuring later?
