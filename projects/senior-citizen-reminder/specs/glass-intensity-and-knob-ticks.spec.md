@@ -1,0 +1,193 @@
+---
+title: "Nseet — Glass intensity and knob ticks"
+status: draft
+created: 2027-01-01
+updated: 2027-01-01
+tags: [nseet, android, design, glass, sound]
+---
+
+# Spec — Glass intensity and knob ticks
+
+> Phase 1 proposal (research, spec, assets). **No app code has been changed.** Status stays `draft` until Morad approves it.
+> Placed in the project folder because this is Nseet project work (project routing writes to `projects/senior-citizen-reminder/`), and the `production/specs/` stage needs an approved brief, which does not exist for this request.
+
+Background: [Really Good Scale study](../../../design_assets/really-good-scale/README.md) · [palette](../../../design_assets/really-good-scale/palette.md) · [modern glass research](../../../design_assets/research/2027-01-modern-glass-ui.md) · [knob tick sounds](../../../design_assets/sounds/knob-ticks/README.md)
+
+## Summary
+
+Push the Really Good Scale look further in Nseet: stronger colour, and glass that reads as thick polished glass through **rim light, inner edges, recessed wells, specular highlights and bottom lips**. Add original soft wooden-knock ticks to the stove knob while the timer is set. Keep the existing constraints: native Kotlin, zero AndroidX, programmatic Views, minSdk 26 / target 35, Arabic/English with RTL, Western numerals, and the existing Dark glass / Light / High contrast modes.
+
+Recommended direction: alternatives **A + B + C** from the research note (thick glass block cards, chunky tactile keys, static specular layer). Real blur (API 31+) and AGSL refraction (API 33+) are optional later extras.
+
+## Current code this spec builds on
+
+- `Theme.kt`: `Palette`, `paletteFor(settings)` (high contrast, light, dark glass), `GlowDrawable` background, `Ui.gradient/solid/pressable`.
+- `BaseActivity.kt`: `card()`, `dialogCard()`, `styleButton()` (glass buttons use `Ui.gradient` + 2 dp `glassBorderSoft`), `tapFeedback()`, `selectionFeedback()`.
+- `Widgets.kt`: `KnobView` draws the 270° track, 25 detent ticks, mint arc, radial dial (`dial1..3`), 3 dp `glassBorder` rim, gold marker, numeral. On each detent change it calls `performHapticFeedback(CLOCK_TICK)` (touch, and `nudge()` for keys/accessibility). It does **not** check `vibrateOnTap` or `feedbackMode`, and plays no sound.
+- `FeedbackPolicy.kt`: `forTap(mode, vibrateOnTap)` — chime in `chime_vibrate`, `chime_only`, `both_video`; vibration only if the mode allows it and `vibrateOnTap` is on; `spoken` is silent.
+- `MainActivity.kt`: creates the knob, `onMinutesChanged = { m -> knobMinutes = m; updateDurationUi() }`; steppers change minutes through `setKnobMinutes`.
+
+## Requirements
+
+1. Dark glass mode looks closer to the reference: deeper canvas, stronger mint rims, lit top edges, recessed wells behind big numerals, visible bottom lips on primary buttons.
+2. Glass effects must render on API 26–30 exactly as on newer phones (gradient-based). API 31+/33+ extras must degrade to the same look without blur/shaders.
+3. Light mode gets the same structure with light-mode colours; High contrast stays flat black with white borders and no new highlights.
+4. The knob plays a tick on every detent while the user sets the time, with haptic tick, respecting feedback settings and the ringer mode.
+5. Text contrast stays at or above 7:1 (WCAG AAA) for body text and numerals in every mode.
+6. Reduce motion: no animated sheen or moving highlights.
+
+## 1. Palette tokens (`Theme.kt`)
+
+### Dark glass (default) — proposed changes
+
+| Token | Now | Proposed | Why |
+|---|---|---|---|
+| `bg` | `0xFF081512` | `0xFF081717` | match sampled reference canvas |
+| `bg2` | `0xFF0C1F1B` | `0xFF0B1E1E` | match canvas family |
+| `glowMint` / `glowGold` / `glowPeri` | `0x1A6FD9C4` / `0x10F2C14E` / `0x148C9EF5` | keep, or lower to `0x146FD9C4` / `0x0CF2C14E` / `0x108DBAF2` if the grid is added | reference has no glows; keep subtle so rims stand out |
+| `glassTop` | `0xE014342E` | `0xF02C4949` | reference header band ~`#324E4F`, more solid |
+| `glassBottom` | `0xE00E2823` | `0xF01A3839` | deeper slate bottom of the band |
+| `glassBorder` | `0xB36FD9C4` | `0xFF6FD9C4` | solid mint rim like the reference |
+| `glassBorderSoft` | `0x526FD9C4` | `0x996FD9C4` | stronger secondary rims |
+| `well` | `0xBD030C0A` | `0xFF0A1E1F` | reference well, opaque so numerals keep contrast |
+| `wellBorder` | `0x14FFFFFF` | `0xFF173334` | inner wall line (reference ~`#1A3939`) |
+| `accent` (mint) | `0xFF6FD9C4` | `0xFF6CD9CF` | sampled reference mint (almost identical) |
+| `gold` | `0xFFF2C14E` | `0xFFFFD06A` | sampled reference gold, brighter |
+| `goldInk` | `0xFF1F1503` | `0xFF081717` | dark canvas text on gold (12.7:1) |
+| `peri` | `0xFF8C9EF5` | `0xFF8DBAF2` | sampled reference trend blue, calmer |
+| `dial1` / `dial2` / `dial3` | `0xFF1E4F45` / `0xFF0B2420` / `0xFF05110F` | `0xFF2C4949` / `0xFF0F2425` / `0xFF091B1C` | dial reads as a glass block with a dark well centre |
+| `tick` | `0x57FFFFFF` | `0x8C6FD9C4` | mint detent ticks, more visible |
+| `ink` | `0xFFF7FBFA` | keep | 15–17:1 on wells |
+
+### New tokens (add to `Palette`)
+
+| New token | Dark | Light | High contrast | Use |
+|---|---|---|---|---|
+| `rimLight` | `0xFF86E0D7` | `0xFF3FA898` | `0xFFFFFFFF` | bright top edge of rims |
+| `rimDeep` | `0xFF4FB3A8` | `0xFF0B6557` | `0xFFFFFFFF` | bottom edge of rims |
+| `innerWall` | `0xFF1A3939` | `0x333FA898` | `0x00000000` | darker line just inside the rim |
+| `specular` | `0x2EFFFFFF` | `0x99FFFFFF` | `0x00000000` | static highlight streak / top sheen |
+| `lipMint` | `0xFF087573` | `0xFF085E53` | `0xFFFFFFFF` | bottom lip under mint buttons |
+| `lipGold` | `0xFFA87822` | `0xFF9A6A0C` | `0xFFFFFFFF` | bottom lip under gold buttons |
+| `lipPeri` | `0xFF4C64B8` | `0xFF3B4AA8` | `0xFFFFFFFF` | bottom lip under periwinkle buttons |
+| `gridLine` | `0xFF0F2222` | `0x140E7C6B` | `0x00000000` | optional faint canvas grid |
+| `goldGloss` | `0xFFFFDD95` | `0xFFFFE3A8` | `0xFFFFD400` | top of glossy gold keys |
+
+Light and high-contrast values above are proposals, not sampled (no official light-mode reference was found). Check them on the emulator.
+
+Contrast checks to run after the change: `ink` on `well`, `inkSoft` on `glassBottom`, `goldInk` on `gold`, `accentInk` on `accent`, `periInk` on the periwinkle tile.
+
+## 2. Glass and reflection recipe per component
+
+All drawing uses `Paint` shaders, strokes and layered drawables, so it works from API 26. Implement as small `Drawable` classes in `Theme.kt` (for backgrounds) and extra draw passes in `KnobView`.
+
+### Canvas (`GlowDrawable`)
+- Base vertical gradient `bg2` → `bg`.
+- Optional faint grid: 1 px lines in `gridLine`, spacing ~56 dp. Skip in high contrast.
+- Keep the three soft glows at the reduced alpha above.
+
+### Cards (`card()`, `dialogCard()`) — "thick glass block"
+Layers from back to front:
+1. **Bottom lip:** rounded rect in `rimDeep` at 35–45% alpha, offset down 2–3 dp (depth under the card).
+2. **Face:** vertical gradient `glassTop` → `glassBottom`, corner radius 26 dp.
+3. **Inner wall:** 1 dp stroke in `innerWall`, inset 3 dp from the edge.
+4. **Rim:** 2 dp stroke with a vertical gradient `rimLight` (top) → `glassBorder` (middle) → `rimDeep` (bottom). This gives the lit top edge and deeper bottom edge.
+5. **Specular:** a soft white streak or top sheen: `LinearGradient` from `specular` at the top-left to transparent at ~35% of the height, clipped to the rounded rect. Static.
+- Cards that hold a big number (countdown, reminder time) get an inner **well**: rounded rect in `well` with 1 dp `wellBorder`, plus a 1 dp dark inner shadow line at the top of the well (`BlurMaskFilter` optional).
+
+### Primary buttons (`styleButton`) — chunky tactile keys
+- Back layer: rounded rect in the lip colour (`lipGold` for GOLD, `lipMint` for mint confirm, `lipPeri` for periwinkle), full height.
+- Front layer: the face colour, inset by 0 on top and 4–5 dp at the bottom, so the lip shows below.
+- Top sheen: `LinearGradient` `specular` → transparent over the top 40% of the face.
+- Pressed state: translate the face down by 2–3 dp (lip shrinks), no animation if Reduce motion is on. Use `StateListDrawable` or a custom drawable with `isStateful()`.
+- Glass buttons (Settings, steppers): same rim treatment as cards, no lip.
+
+### Knob (`KnobView`)
+- Dial: keep the radial gradient with the new `dial1..3`; add a dark well circle behind the numeral (radius ~0.62 × dial radius, colour `well`).
+- Rim: replace the flat 3 dp `glassBorder` stroke with a sweep/vertical gradient rim `rimLight` → `rimDeep`, 3.5 dp, plus a 1 dp `innerWall` circle just inside.
+- Specular: a crescent highlight on the upper-left of the dial: arc stroke, white at 14–18% alpha, from ~200° to ~260°, 4 dp wide, blurred with `BlurMaskFilter` (works on all APIs with a software layer) or left crisp.
+- Mint arc: add a thin lighter highlight line along the top of the arc (`rimLight`, 2 dp) for a glassy tube look.
+- Gold marker: vertical gradient `goldGloss` → `gold`.
+
+### Optional extras (not in the first build)
+- API 31+: blur a separate background layer behind dialogs with `RenderEffect.createBlurEffect`. Never set it on a view that holds text.
+- API 33+: AGSL edge refraction. Only if Morad wants more realism after seeing A+B+C.
+
+## 3. Knob tick integration
+
+### Assets
+Copy from `design_assets/sounds/knob-ticks/` into `android/app/src/main/res/raw/`: `tick_woody.wav`, `tick_soft.wav`, `tick_glassy.wav`, `detent_end_thunk.wav`, `set_confirm_two_knock.wav`. Default tick: **woody**. Do not ship `audition_reel`.
+
+### New helper: `KnobSound` (new file, owned by the Activity)
+- `SoundPool.Builder().setMaxStreams(3).setAudioAttributes(AudioAttributes.Builder().setUsage(USAGE_ASSISTANCE_SONIFICATION).setContentType(CONTENT_TYPE_SONIFICATION).build())`.
+- Load sounds in `onCreate`, release in `onDestroy`.
+- Volume ~0.6–0.8 of SoundPool's 0..1 range; ticks are already normalised to −6/−8 dBFS.
+- `play(kind, minutes)` computes rate = `0.96f + 0.08f * (minutes - 5) / 115f`.
+
+### KnobView changes
+- Add `var onDetent: ((minutes: Int, direction: Int, atEnd: Boolean) -> Unit)? = null`. Call it wherever the value changes by user action: `updateFromTouch`, `nudge`. Do not call it when code sets `minutes` (countdown updates, restore).
+- Add `isHapticFeedbackEnabled` handling: only call `performHapticFeedback(CLOCK_TICK)` when the Activity says haptics are allowed (new `var hapticsEnabled: Boolean`), because today it always fires.
+- `atEnd` = new value is `MIN_MINUTES` or `MAX_MINUTES`.
+
+### MainActivity wiring
+- In `onMinutesChanged` or the new `onDetent`: decide channels with a pure function (unit-testable), for example `FeedbackPolicy.forKnobTick(mode, vibrateOnTap, knobTicksEnabled, ringerNormal)`.
+- Sound plays if the mode's chime channel is on (`chime_vibrate`, `chime_only`, `both_video`), `spoken` is silent, and `AudioManager.ringerMode == RINGER_MODE_NORMAL`.
+- Haptic plays if `vibrateOnTap` is on (same rule as `selectionFeedback()`, which keeps the haptic in `spoken` mode).
+- Rate limit: if less than 40 ms since the last tick, skip the sound (still update the value). Always play the end thunk when reaching an end, even inside the limit.
+- Steppers (− / +): also call the tick so buttons and knob feel the same.
+- On Start reminder: play `set_confirm_two_knock` if sound is allowed (instead of, or in addition to, the current start feedback — decide with Morad).
+- Optional setting: "Knob sound" choice woody / soft / glassy / off. Only if Morad wants it; otherwise woody fixed.
+
+## 4. Accessibility guardrails
+
+- Contrast ≥ 7:1 for text and numerals in all modes; check highlight layers do not sit behind text.
+- High contrast: no grid, no specular, no lips; unchanged from today.
+- Reduce motion: no moving sheen; pressed state changes instantly.
+- Ticks never replace visual feedback; the numeral always updates.
+- Tick sounds stay short and moderate; glassy is optional because high frequencies fade first with age.
+- TalkBack: keep `TYPE_VIEW_SELECTED` events; ticks may play for accessibility scroll too.
+- RTL: drawing is symmetric; verify Arabic screenshots.
+
+## 5. Test plan
+
+### Unit tests (`gradle -p android testDebugUnitTest`)
+- `FeedbackPolicy.forKnobTick` matrix: each feedback mode × `vibrateOnTap` × ringer normal/silent/vibrate × knob sound on/off.
+- Rate limiter: sequence of detent times → expected plays (≤ 1 per 40 ms, end thunk always).
+- Pitch mapping: 5 → 0.96, 120 → 1.04, monotonic.
+- Palette: contrast ratios of the pairs listed in section 1 computed in a JVM test (≥ 7:1).
+- Existing 18 unit tests still pass; `verify.ps1` green.
+
+### Emulator screenshots (`tools/shots/`, compare with `pine-anim-home-final.png`, `pine4-idle-15.png`, `pine-anim-settings-final.png`)
+- Home dark, English and Arabic, idle at 5 and 15 min.
+- Countdown running.
+- Settings dark, top and scrolled.
+- Light mode home and settings.
+- High contrast home and settings (must look as before).
+- Pressed state of Start reminder.
+- If possible, API 26 emulator image as well as API 35, to confirm the fallback look.
+
+### Sound and haptic checks
+- Turn the knob slowly: one tick and one haptic per 5-minute step.
+- Fast spin: ticks stay distinct, no buzz.
+- At 5 and 120 min: thunk.
+- `spoken` mode: no tick sound; haptic still follows `vibrateOnTap`.
+- `vibrateOnTap` off: no haptic.
+- Phone on silent: no tick sound.
+- Listen on the phone speaker, not only the emulator.
+
+## Acceptance criteria
+
+- [ ] Dark mode cards show a lit mint rim, inner wall line and recessed well; primary buttons show a bottom lip.
+- [ ] Look is the same on API 26 and API 35.
+- [ ] High contrast unchanged.
+- [ ] Contrast pairs ≥ 7:1.
+- [ ] Knob ticks on each detent with haptic, rate-limited, pitched by value, thunk at ends, following feedback settings and ringer mode.
+- [ ] Sounds are the original files from `design_assets/sounds/knob-ticks/`.
+- [ ] Unit tests and `verify.ps1` pass; screenshots reviewed by Morad.
+
+## Open questions for Morad
+
+1. Which tick does he prefer: woody, soft or glassy? (`audition_reel.wav` plays all of them.)
+2. Should Start reminder play the two-knock confirm?
+3. Add the faint background grid, or keep Nseet's soft glows?
+4. Add a "Knob sound" setting, or keep one fixed tick?
