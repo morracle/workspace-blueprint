@@ -70,6 +70,15 @@ When using these skills here:
 | [writing-fragments](writing-fragments/SKILL.md) | Collect raw writing fragments before structuring (beta upstream) |
 | [writing-shape](writing-shape/SKILL.md) | Shape raw material into an article paragraph by paragraph (beta upstream) |
 
+## Design skills
+
+From [luongnv89/sleek-ui](https://github.com/luongnv89/sleek-ui/tree/b03c050b2e9abf946219a6da92856a5e8069a509) by Luong Nguyen, under the Apache License 2.0. Each folder keeps its attribution and a copy of the license. Research notes: [design_assets/research/sleek-ui/](../design_assets/research/sleek-ui/README.md).
+
+| Skill | Use when |
+|---|---|
+| [apply-design-system](apply-design-system/SKILL.md) | Re-skin an app or site from a design-system file or URL, mapped onto the project's own theme (written by us, inspired by sleek-ui) |
+| [design-extractor](design-extractor/SKILL.md) | Turn a screenshot or website into a reusable design-system JSON and apply prompt (adapted from sleek-ui) |
+
 Every skill named in the routing table ships with a body in this folder; none are
 assumed to come from the agent's own library. If your agent provides a skill you
 want to route to without bundling it here, add its name to `externalSkills` in
