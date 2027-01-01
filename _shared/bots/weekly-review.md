@@ -2,12 +2,14 @@
 title: "Weekly bot review"
 status: approved
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Weekly review
 
 Grok Bot prepares one review per week and saves it as `_shared/bots/reviews/YYYY-MM-DD.md`, starting with frontmatter and `status: draft`.
+
+Start each review fresh and update [state/weekly-bot-review.md](state/weekly-bot-review.md) at the end, per [token-efficiency.md](token-efficiency.md).
 
 Grades:
 - **A:** Work is correct and rarely needs changes.

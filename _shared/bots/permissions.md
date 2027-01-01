@@ -2,7 +2,7 @@
 title: "Bot permissions"
 status: approved
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Permissions
@@ -20,3 +20,5 @@ Applies to every bot, together with its job card. The stricter rule wins. If an 
 | Phone | Check connection status and whether the app is installed | Installing or opening apps; reading personal data such as messages, photos, contacts or recordings; changing settings | Delete data; send calls or messages; uninstall apps |
 | Emulator | Start the existing emulator; install test builds; run tests; take screenshots and read logs | Downloading new system images; creating new emulator devices | Wipe the emulator or delete its data |
 | Money and purchases | Check prices and report options | Always ask before any purchase, subscription, paid trial, booking or payment | Spend money without Morad's explicit approval of that specific purchase |
+
+Every bot must follow [token-efficiency.md](token-efficiency.md).

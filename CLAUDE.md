@@ -10,7 +10,9 @@ Read this file first. It is the **only** file loaded automatically. Everything e
 
 **Operating rules:** [_shared/operating-rules.md](_shared/operating-rules.md). Read them at the start of a session, along with your own job card in [_shared/bots/](_shared/bots/README.md) and [_shared/bots/permissions.md](_shared/bots/permissions.md). In short: route before you read, load the smallest set of files, ask before deleting or moving work, keep secrets out, and run `node tools/doctor.mjs` after structural changes.
 
-**Where state lives:** a project's `STATE.md` is its durable memory; production stage outputs and frontmatter show pipeline status; `handover/ACTIVE.md` is the session bridge. `projects/STATE.md` is an index.
+**Token efficiency:** Every bot reads [_shared/bots/token-efficiency.md](_shared/bots/token-efficiency.md). Repeating jobs start fresh with only their instructions and state file, as described there.
+
+**Where state lives:** loop runs: `_shared/bots/state/<job>.md`; a project's `STATE.md` is its durable memory; production stage outputs and frontmatter show pipeline status; `handover/ACTIVE.md` is the session bridge. `projects/STATE.md` is an index.
 
 ## Folder map
 

@@ -2,7 +2,7 @@
 title: "Bot job cards"
 status: approved
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Bot job cards
@@ -18,6 +18,8 @@ One bot, one job. Each bot has one job card with exactly five lines:
 - **Ask me first:** what needs Morad's approval before the bot acts.
 
 At session start, each agent reads its own card and [permissions.md](permissions.md). Helpers and coding agents use the card of the bot they work for. If a bot has no card, it asks Morad.
+
+Every current and future bot must read and follow [token-efficiency.md](token-efficiency.md), which defines `state/` and `logs/`. For repeating jobs, use the fresh-run procedure described there.
 
 ## Cards
 

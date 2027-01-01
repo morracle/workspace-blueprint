@@ -7,7 +7,8 @@
 - Load the smallest set of files that can do the task. Skip what the row says to skip.
 - End of session / switching AI / context nearly full: use the `handover` skill to write `handover/ACTIVE.md`.
 - Code work is never "done" at the first green build: before handover on any software project, run the `maintenance-loop` skill once (verify gate → static audit → runtime smoke → bug-class sweep → fix → re-verify). During a session, when the user asks for a bug/maintenance/QA pass or says "find and fix", run that loop autonomously and only stop for destructive actions, external side effects, product decisions, or missing devices/credentials.
-- Every artifact starts with YAML frontmatter: `title`, `status`, `created`,
+- Loop state and append-only loop logs follow [`_shared/bots/token-efficiency.md`](bots/token-efficiency.md) and need no frontmatter.
+- Every other artifact starts with YAML frontmatter: `title`, `status`, `created`,
   `updated`. Optional: `tags`, `skills`.
 - Valid statuses: `draft`, `review`, `approved`, `scheduled`, `final`,
   `published`, `archived`.

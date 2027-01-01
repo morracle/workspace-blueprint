@@ -400,7 +400,7 @@ if (manifest) {
       if (!exists(p) || read(p).trim().length === 0) fail(`_shared/bots/${name} is missing or empty`);
       else ok();
     }
-    const supporting = new Set(required.filter((n) => n !== "grok-bot.md" && n !== "agent-skills-brain.md"));
+    const supporting = new Set([...required.filter((n) => n !== "grok-bot.md" && n !== "agent-skills-brain.md"), "token-efficiency.md"]);
     const cardFields = ["Job", "Inputs/triggers", "Output", "Never", "Ask me first"];
     if (isDir(botsDir)) {
       for (const entry of fs.readdirSync(botsDir, { withFileTypes: true })) {
@@ -413,6 +413,38 @@ if (manifest) {
     }
     if (!isDir(path.join(botsDir, "reviews"))) fail("_shared/bots/reviews/ folder is missing");
     else ok();
+
+    const tokenRules = path.join(botsDir, "token-efficiency.md");
+    if (!exists(tokenRules) || read(tokenRules).trim().length === 0) fail("_shared/bots/token-efficiency.md is missing or empty");
+    else ok();
+
+    // --- Token efficiency: loop state and handover size -----------------------
+    const loopStateDir = path.join(botsDir, "state");
+    const checkLoopState = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          checkLoopState(full);
+        } else if (entry.isFile()) {
+          const count = Array.from(read(full)).length;
+          if (count >= 1000) fail(`${rel(full)} has ${count} characters; loop state must be under 1,000`);
+          else ok();
+        }
+      }
+    };
+    if (isDir(loopStateDir)) checkLoopState(loopStateDir);
+    else fail("_shared/bots/state/ folder is missing");
+
+    if (!isDir(path.join(botsDir, "logs"))) fail("_shared/bots/logs/ folder is missing");
+    else ok();
+
+    const handoverActive = path.join(root, (manifest && manifest.handover && manifest.handover.active) || "handover/ACTIVE.md");
+    if (exists(handoverActive)) {
+      const bytes = fs.statSync(handoverActive).size;
+      if (bytes > 6 * 1024) warn(`${rel(handoverActive)} is ${bytes} bytes (over 6 KB); archive older completed material per handover/README.md`);
+      else ok();
+    }
+
   }
 
 // --- Report ------------------------------------------------------------------
