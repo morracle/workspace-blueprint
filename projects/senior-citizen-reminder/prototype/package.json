@@ -1,0 +1,11 @@
+{
+  "name": "nseet-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Nseet (نسيت) — bilingual, senior-friendly reminder prototype. Zero dependencies.",
+  "scripts": {
+    "start": "node server.mjs --open",
+    "test": "node --test"
+  }
+}

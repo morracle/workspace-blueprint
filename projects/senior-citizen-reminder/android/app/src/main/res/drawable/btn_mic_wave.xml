@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mic button background. Selected = voice listening: accent border + wave bars.
+     Every layer-list item MUST define a drawable (android:drawable or a child
+     shape/vector), otherwise inflation crashes with "<item> tag requires a
+     'drawable' attribute or child tag". -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="#081512" />
+                    <corners android:radius="16dp" />
+                    <stroke android:width="1.5dp" android:color="#6FD9C4" />
+                </shape>
+            </item>
+            <item
+                android:drawable="@drawable/ic_wave_bars"
+                android:width="26dp"
+                android:height="13dp"
+                android:gravity="bottom|center_horizontal"
+                android:bottom="5dp" />
+        </layer-list>
+    </item>
+    <item android:state_selected="false">
+        <shape android:shape="rectangle">
+            <solid android:color="#081512" />
+            <corners android:radius="16dp" />
+            <stroke android:width="1dp" android:color="#6FD9C4" />
+        </shape>
+    </item>
+</selector>

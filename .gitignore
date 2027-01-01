@@ -1,0 +1,35 @@
+# Existing entries
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Android / Gradle
+**/build/
+build_old/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Screenshots and backups
+/tools/shots/
+*.zip
+*.ZIP
+
+# Secrets
+.env*
+
+# OS junk
+desktop.ini
+ehthumbs.db
+._*
+
+# Obsidian per-device files (other .obsidian config remains trackable)
+.obsidian/workspace*.json
+.obsidian/cache/
+.obsidian/cache

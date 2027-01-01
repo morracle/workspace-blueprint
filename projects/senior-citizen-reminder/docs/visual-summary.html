@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nseet · نسيت — Visual Summary</title>
+<style>
+  :root {
+    --bg: #081512;
+    --bg2: #0c1f1b;
+    --glass: rgba(62, 122, 110, 0.26);
+    --glass2: rgba(44, 92, 82, 0.18);
+    --mint: #6FD9C4;
+    --mint-soft: rgba(111, 217, 196, 0.14);
+    --gold: #F2C14E;
+    --peri: #8C9EF5;
+    --green: #86E06A;
+    --coral: #FF7A6E;
+    --ink: #F7FBFA;
+    --muted: #B7C9C4;
+    --well: rgba(3, 12, 10, 0.82);
+    --line: rgba(111, 217, 196, 0.28);
+    --radius: 26px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 17px/1.55 "Segoe UI", "Noto Sans Arabic", Tahoma, system-ui, sans-serif;
+    background:
+      radial-gradient(60vw 60vw at 8% -5%, rgba(111, 217, 196, 0.18), transparent 60%),
+      radial-gradient(55vw 55vw at 102% 5%, rgba(140, 158, 245, 0.14), transparent 60%),
+      radial-gradient(60vw 60vw at 50% 108%, rgba(242, 193, 78, 0.10), transparent 62%),
+      linear-gradient(180deg, var(--bg2), var(--bg) 420px);
+    background-attachment: fixed;
+  }
+  a { color: var(--mint); }
+  code, .mono { font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 0.9em; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 22px 90px; }
+  .eyebrow { letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px; font-weight: 700; color: var(--mint); margin: 0 0 10px; }
+  h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.05; margin: 0 0 12px; font-weight: 800; }
+  h1 .ar { color: var(--mint); }
+  h2 { font-size: clamp(24px, 3vw, 32px); margin: 64px 0 6px; font-weight: 800; letter-spacing: -0.01em; }
+  h2 .num { color: var(--gold); margin-inline-end: 10px; }
+  h3 { font-size: 19px; margin: 0 0 6px; }
+  p.lead { color: var(--muted); font-size: 19px; max-width: 760px; margin: 0 0 22px; }
+  .muted { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 14px;
+    background: var(--mint-soft); border: 2px solid var(--mint); color: var(--mint);
+  }
+  .chip.gold { background: rgba(242, 193, 78, 0.13); border-color: var(--gold); color: var(--gold); }
+  .chip.peri { background: rgba(140, 158, 245, 0.16); border-color: var(--peri); color: #CDD5FF; }
+  .chip.green { background: rgba(134, 224, 106, 0.13); border-color: var(--green); color: var(--green); }
+  .chip.coral { background: rgba(255, 122, 110, 0.13); border-color: var(--coral); color: var(--coral); }
+
+  .grid { display: grid; gap: 16px; }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .card {
+    background: linear-gradient(180deg, rgba(62, 122, 110, 0.30), rgba(44, 92, 82, 0.16));
+    border: 2px solid var(--line); border-radius: var(--radius); padding: 22px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  }
+  .card.outline { background: rgba(8, 21, 18, 0.5); border-style: dashed; box-shadow: none; }
+  .stat { font-size: 40px; font-weight: 800; line-height: 1; margin-bottom: 8px; }
+  .stat.mint { color: var(--mint); } .stat.gold { color: var(--gold); } .stat.peri { color: var(--peri); } .stat.green { color: var(--green); }
+  .stat-label { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .stat-note { color: var(--muted); font-size: 14px; }
+
+  /* flow */
+  .flow { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); counter-reset: step; margin-top: 18px; }
+  .step { position: relative; padding: 20px 18px 18px; border-radius: 24px; background: var(--well); border: 2px solid var(--line); }
+  .step::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; top: -14px; inset-inline-start: 16px;
+    width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 800; color: #04211C;
+    background: linear-gradient(180deg, #9DEBDD, var(--mint)); border: 2px solid var(--mint);
+  }
+  .step h3 { margin-top: 8px; font-size: 17px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  /* swatches */
+  .swatches { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 16px; }
+  .swatch { border-radius: 20px; padding: 14px; border: 2px solid rgba(255,255,255,0.14); background: #0b1d19; }
+  .swatch .dot { height: 64px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.18); margin-bottom: 10px; }
+  .swatch b { display: block; font-size: 15px; }
+  .swatch span { color: var(--muted); font-size: 13px; }
+
+  /* gallery */
+  .gallery { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 18px; align-items: start; }
+  figure { margin: 0; }
+  figure img {
+    width: 100%; height: auto; display: block; border-radius: 30px;
+    border: 2px solid var(--line); background: #081512;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  }
+  figure.wide img { border-radius: 18px; }
+  figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  figcaption b { color: var(--ink); display: block; font-size: 15px; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 15px; }
+  .table-wrap { overflow-x: auto; border-radius: 22px; border: 2px solid var(--line); background: rgba(3, 12, 10, 0.5); }
+  th, td { text-align: start; padding: 12px 16px; border-bottom: 1px solid rgba(111, 217, 196, 0.14); vertical-align: top; }
+  th { color: var(--mint); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
+  tr:last-child td { border-bottom: 0; }
+  .yes { color: var(--green); font-weight: 700; }
+  .part { color: var(--gold); font-weight: 700; }
+  .no { color: var(--muted); font-weight: 700; }
+
+  /* architecture */
+  .arch { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 16px; }
+  .arch .card h3 { display: flex; align-items: center; gap: 10px; }
+  .tag { font-size: 11.5px; padding: 3px 10px; border-radius: 999px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+  .tag.p { background: var(--mint-soft); color: var(--mint); border: 1.5px solid var(--mint); }
+  .tag.n { background: rgba(140, 158, 245, 0.16); color: #CDD5FF; border: 1.5px solid var(--peri); }
+  ul.clean { margin: 10px 0 0; padding: 0; list-style: none; }
+  ul.clean li { padding: 6px 0 6px 24px; position: relative; color: var(--muted); font-size: 15px; }
+  ul.clean li::before { content: ""; position: absolute; inset-inline-start: 2px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--mint); }
+  ul.clean li b { color: var(--ink); }
+  ul.clean.gold li::before { background: var(--gold); }
+  ul.clean.peri li::before { background: var(--peri); }
+  .pipe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .pipe span { background: var(--well); border: 2px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
+  .pipe i { color: var(--mint); font-style: normal; font-weight: 800; }
+
+  footer { margin-top: 70px; padding-top: 22px; border-top: 2px solid var(--line); color: var(--muted); font-size: 14px; }
+  @media (max-width: 640px) { .wrap { padding: 26px 14px 70px; } }
+  @media print { body { background: #081512 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============================== HERO -->
+  <p class="eyebrow">Project visual summary · 30 December 2026</p>
+  <h1><span class="ar">نسيت</span> · Nseet</h1>
+  <p class="lead">A bilingual, senior-friendly reminder app for the household hazards we forget — the stove left on, the microwave still running, the tap still pouring. Say it, film it, set the time; Nseet chimes, vibrates, speaks and shows your own video when it is time to check.</p>
+  <div class="chips">
+    <span class="chip">Arabic first · RTL</span>
+    <span class="chip peri">English · LTR</span>
+    <span class="chip gold">Western digits 0–9 only</span>
+    <span class="chip">Prototype PWA · zero dependencies</span>
+    <span class="chip green">Native Android · Kotlin</span>
+  </div>
+
+  <!-- ============================== AT A GLANCE -->
+  <h2><span class="num">1</span>At a glance</h2>
+  <div class="grid g4" style="margin-top:16px">
+    <div class="card"><div class="stat mint">18</div><div class="stat-label">Prototype unit tests passing</div><div class="stat-note"><code>node --test</code> · parser, reminders, settings, i18n, knob, numerals</div></div>
+    <div class="card"><div class="stat gold">15 / 15</div><div class="stat-label">Headless-Edge end-to-end checks</div><div class="stat-note">welcome, voice, knob, alarm, video store, dark↔light, no Arabic-Indic digits in DOM</div></div>
+    <div class="card"><div class="stat peri">2</div><div class="stat-label">Delivery targets, one behaviour spec</div><div class="stat-note">Browser PWA in <code>prototype/</code> + native Kotlin app in <code>android/</code></div></div>
+    <div class="card"><div class="stat green">0</div><div class="stat-label">Bytes uploaded</div><div class="stat-note">reminders and videos stay on the device (localStorage/IndexedDB · SharedPreferences/filesDir)</div></div>
+  </div>
+
+  <!-- ============================== FLOW -->
+  <h2><span class="num">2</span>How it works</h2>
+  <p class="muted" style="margin:0">Three taps to safety. Every step has a typing fallback, and nothing is guessed.</p>
+  <div class="flow">
+    <div class="step"><h3>Choose language</h3><p>First run only: العربية (default) or English. Switches the whole app direction and voice language.</p></div>
+    <div class="step"><h3>Say or film the hazard</h3><p>“شاي على النار لمدة 10 دقائق” fills the task and sets the time. Camera records ≤10 s locally as a video cue.</p></div>
+    <div class="step"><h3>Set the time</h3><p>The stove-top knob turns from 5 to 120 minutes (5-minute stops). Steppers, typed minutes, or a fixed default also available.</p></div>
+    <div class="step"><h3>Start the reminder</h3><p>One gold button. The reminder card shows time left, the clock time and whether a video is attached.</p></div>
+    <div class="step"><h3>Time to check</h3><p>Full-screen alarm with the task in huge type: chime, vibration, spoken words and/or video replay — per Settings.</p></div>
+    <div class="step"><h3>Done or +5 minutes</h3><p>“تم” files it under Finished; “ذكّرني بعد 5 دقائق” snoozes. Deleting removes the reminder and its video.</p></div>
+  </div>
+
+  <!-- ============================== DESIGN -->
+  <h2><span class="num">3</span>Good Scale visual language</h2>
+  <p class="muted" style="margin:0">Rebuilt from the Good Scale reference screenshots: a deep pine canvas, frosted glass panels outlined in mint, darker “wells” behind big bold numerals, and three confident accents. Light mode, high contrast and a larger-type mode are first-class variants.</p>
+  <div class="swatches">
+    <div class="swatch"><div class="dot" style="background:#081512"></div><b>Pine canvas</b><span>#081512</span></div>
+    <div class="swatch"><div class="dot" style="background:linear-gradient(180deg,#3e7a6e66,#2c5c5233); border-color:#6FD9C4"></div><b>Frosted glass</b><span>mint outline #6FD9C4</span></div>
+    <div class="swatch"><div class="dot" style="background:#020908; border-color:rgba(255,255,255,.2)"></div><b>Inner wells</b><span>inputs · readouts · dials</span></div>
+    <div class="swatch"><div class="dot" style="background:linear-gradient(180deg,#ffd277,#F2C14E)"></div><b>Gold primary</b><span>#F2C14E · main action</span></div>
+    <div class="swatch"><div class="dot" style="background:#6FD9C4"></div><b>Mint</b><span>#6FD9C4 · outlines, speak, confirm</span></div>
+    <div class="swatch"><div class="dot" style="background:#8C9EF5"></div><b>Periwinkle</b><span>#8C9EF5 · camera / video</span></div>
+    <div class="swatch"><div class="dot" style="background:#86E06A"></div><b>Green</b><span>#86E06A · done, success</span></div>
+    <div class="swatch"><div class="dot" style="background:#FF7A6E"></div><b>Coral</b><span>#FF7A6E · due, delete</span></div>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card outline"><h3>Senior-friendly rules</h3><ul class="clean"><li><b>Large targets:</b> 64 dp buttons (80 dp with “Bigger buttons”), 56 dp chips, 112 dp voice/camera tiles.</li><li><b>Contrast:</b> ~7:1 ink on pine; high-contrast mode goes pure black/white with #FFD400.</li><li><b>One job per screen:</b> home = what are you doing; settings = preferences.</li><li><b>Plain words,</b> no jargon, every control labelled for TalkBack / screen readers.</li></ul></div>
+    <div class="card outline"><h3>The knob</h3><ul class="clean gold"><li><b>270° sweep</b> from 225° (5 minutes) to 135° (120 minutes), detent ticks every 5 minutes.</li><li><b>Canvas on Android</b> (<code>KnobView</code>): mint progress arc, dark radial dial, gold marker, big white numeral.</li><li><b>Accessible:</b> arrow keys and accessibility scroll actions step it; announces as a slider.</li></ul></div>
+    <div class="card outline"><h3>Always typeable</h3><ul class="clean peri"><li><b>Voice is optional:</b> if the mic is denied, offline, or mishears, the task field is right there.</li><li><b>Durations are parsed, never invented:</b> “for 10 minutes”, “1 hour and a half”, “ربع ساعة”, “ساعة ونص”, “١٠ دقائق”.</li><li><b>No numeral-style setting:</b> every number shown is 0–9 in both languages; Arabic-Indic digits are only accepted as input.</li></ul></div>
+  </div>
+
+  <!-- ============================== GALLERY -->
+  <h2><span class="num">4</span>Screens</h2>
+  <p class="muted" style="margin:0">Captured from the browser prototype in headless Edge (Arabic dark by default, plus light, English and desktop layouts). The native Android app reproduces the same layout in code.</p>
+  <div class="gallery">
+    <figure><img src="screenshots/01-welcome.png" alt="Welcome language chooser"><figcaption><b>Welcome · اختر لغتك</b>First-run language choice; Arabic is the default.</figcaption></figure>
+    <figure><img src="screenshots/02-home-ar-full.png" alt="Arabic home screen"><figcaption><b>Home · Arabic dark</b>Composer card with task field, voice/camera tiles, knob and the single gold action.</figcaption></figure>
+    <figure><img src="screenshots/03-home-ar-cards.png" alt="Arabic home with reminders"><figcaption><b>Reminders list</b>Active cards with remaining time, clock, video chip and Done / Delete.</figcaption></figure>
+    <figure><img src="screenshots/05-alarm-ar.png" alt="Alarm screen"><figcaption><b>Alarm · حان وقت التحقق</b>Full-screen check with huge task text, Watch video, Done and +5 min snooze.</figcaption></figure>
+    <figure><img src="screenshots/04-settings-ar-full.png" alt="Arabic settings"><figcaption><b>Settings · Arabic dark</b>Language, appearance, accessibility, input methods, feedback, privacy.</figcaption></figure>
+    <figure><img src="screenshots/06-settings-ar-light.png" alt="Arabic settings light"><figcaption><b>Settings · light mode</b>The same glass system on a pale mint canvas.</figcaption></figure>
+    <figure><img src="screenshots/07-home-ar-light.png" alt="Arabic home light"><figcaption><b>Home · light mode</b>Light tokens keep the mint outlines and gold action readable.</figcaption></figure>
+    <figure><img src="screenshots/08-home-en-full.png" alt="English home"><figcaption><b>Home · English LTR</b>Full English mirror with Western digits.</figcaption></figure>
+    <figure class="wide"><img src="screenshots/09-home-en-desktop.png" alt="Desktop layout"><figcaption><b>Desktop layout · PWA</b>The prototype is installable and responsive; cards centre on wide screens.</figcaption></figure>
+  </div>
+
+  <!-- ============================== ARCHITECTURE -->
+  <h2><span class="num">5</span>Architecture — one spec, two targets</h2>
+  <div class="arch">
+    <div class="card">
+      <h3><span class="tag p">Prototype</span> Zero-dependency PWA</h3>
+      <p class="muted" style="margin:4px 0 0">Plain ES modules served as static files; doubles as the living specification.</p>
+      <ul class="clean">
+        <li><b><code>index.html</code> + <code>styles.css</code></b> — every screen, Good Scale tokens, dark/light/high-contrast, reduce motion.</li>
+        <li><b><code>src/app.js</code></b> — controller: composer, lists, alarm, video modal, settings builder, welcome.</li>
+        <li><b><code>src/knob.js</code>, <code>knobControl.js</code></b> — angle maths, Western-digit formatting, pointer/keyboard drag.</li>
+        <li><b><code>src/voice.js</code>, <code>voiceInput.js</code></b> — Web Speech API + pure duration/task parser.</li>
+        <li><b><code>src/camera.js</code>, <code>videoStore.js</code></b> — getUserMedia + MediaRecorder, ≤10 s, IndexedDB <code>nseet-videos</code>.</li>
+        <li><b><code>src/settings.js</code>, <code>reminders.js</code>, <code>audio.js</code>, <code>i18n.js</code></b> — storage keys <code>nseet.settings.v1</code>, <code>nseet.reminders.v1</code>, <code>nseet.welcome.v1</code>; 137 bilingual strings.</li>
+        <li><b><code>manifest.webmanifest</code>, <code>sw.js</code>, <code>server.mjs</code></b> — installable, offline shell, tiny static server.</li>
+      </ul>
+      <div class="pipe"><span>Web Speech</span><i>→</i><span>voice.js parser</span><i>→</i><span>settings + reminders</span><i>→</i><span>alarm overlay</span><span>IndexedDB videos</span></div>
+    </div>
+    <div class="card">
+      <h3><span class="tag n">Native</span> Kotlin Android app</h3>
+      <p class="muted" style="margin:4px 0 0">Package <code>com.nseet.app</code> · minSdk 26 · compile/target 35 · AGP 8.7.3 · Kotlin 2.0.21 · Gradle 8.9. Programmatic Views (no Compose, no XML layouts, no AndroidX) for predictable builds.</p>
+      <ul class="clean peri">
+        <li><b><code>Model.kt</code></b> — duration maths, <code>formatDuration</code>/<code>formatClock</code>, <code>Settings</code>, <code>Reminder</code>, JSON <code>Store</code> (SharedPreferences <code>nseet</code>, videos in <code>filesDir/videos</code>).</li>
+        <li><b><code>VoiceParser.kt</code></b> — pure Kotlin port of the parser with normalised Arabic word keys; unit-tested.</li>
+        <li><b><code>Theme.kt</code></b> — <code>Palette</code> for dark / light / high-contrast, <code>GlowDrawable</code> pine canvas, gradient glass and ripple helpers.</li>
+        <li><b><code>Widgets.kt</code></b> — <code>KnobView</code> (Canvas dial, keys, accessibility range), <code>SwitchView</code>, RTL-aware <code>FlowLayout</code>.</li>
+        <li><b><code>BaseActivity.kt</code></b> — in-app locale (ar/en) via <code>attachBaseContext</code>, RTL, text-size/spacing/button scaling, TTS, video dialog, glass dialogs.</li>
+        <li><b><code>MainActivity.kt</code></b> — composer, SpeechRecognizer voice, system camera capture (≤10 s), lists, tick + alarm launch.</li>
+        <li><b><code>SettingsActivity.kt</code></b> — every prototype option; visual changes recreate instantly with scroll kept.</li>
+        <li><b><code>AlarmActivity.kt</code></b> + <b><code>ReminderScheduler.kt</code></b> — AlarmManager exact/inexact fallback, full-screen-intent notification, boot reschedule, chime/vibration/TTS/video feedback.</li>
+        <li><b><code>res/values/strings.xml</code> (Arabic) + <code>values-en/</code></b> — generated from <code>prototype/src/i18n.js</code> by <code>tools/gen-android-strings.mjs</code> so both stay in sync.</li>
+      </ul>
+      <div class="pipe"><span>MainActivity</span><i>→</i><span>Store + ReminderScheduler</span><i>→</i><span>AlarmManager</span><i>→</i><span>ReminderReceiver</span><i>→</i><span>AlarmActivity</span></div>
+    </div>
+  </div>
+
+  <!-- ============================== STATUS MATRIX -->
+  <h2><span class="num">6</span>Feature status</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Capability</th><th>Prototype PWA</th><th>Native Android</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Arabic RTL + English LTR, in-app switch</td><td class="yes">Done</td><td class="yes">Done</td><td>Locale override in <code>attachBaseContext</code>; no system restart needed.</td></tr>
+        <tr><td>Western digits (0–9) only in UI</td><td class="yes">Done</td><td class="yes">Done</td><td>Parsing still accepts ٠–٩; no numeral setting anywhere.</td></tr>
+        <tr><td>Task typing + 5–120 min knob (5-min steps)</td><td class="yes">Done</td><td class="yes">Done</td><td>Pointer, arrow keys, accessibility scroll actions.</td></tr>
+        <tr><td>Stepper / typed-number / fixed-default alternatives</td><td class="yes">Done</td><td class="yes">Done</td><td>Chosen per Settings → Input methods.</td></tr>
+        <tr><td>Voice: task + spoken duration, never guesses</td><td class="yes">Done</td><td class="yes">Done</td><td>Web Speech API · Android <code>SpeechRecognizer</code> (prefers offline); Arabic TTS/STT depends on device engines.</td></tr>
+        <tr><td>Camera video cue ≤10 s, stored on device</td><td class="yes">Done</td><td class="part">v1 via system camera</td><td>Native uses <code>ACTION_VIDEO_CAPTURE</code> with <code>EXTRA_DURATION_LIMIT=10</code>; CameraX in-app recorder is the follow-up.</td></tr>
+        <tr><td>Alarm while app closed / phone locked</td><td class="yes">Web timer + overlay</td><td class="part">AlarmManager + FSI</td><td>Exact alarms when allowed; requests “Alarms &amp; reminders” access once on Android 12+; full-screen-intent notification needs POST_NOTIFICATIONS on 13+.</td></tr>
+        <tr><td>Feedback modes: chime+vibrate / spoken / all+video / chime only</td><td class="yes">Done</td><td class="yes">Done</td><td>ToneGenerator + Vibrator + TextToSpeech + VideoView.</td></tr>
+        <tr><td>Done · Snooze 5 min · Watch video</td><td class="yes">Done</td><td class="yes">Done</td><td>Snooze re-arms AlarmManager.</td></tr>
+        <tr><td>All 16 settings incl. dark/light, high contrast, text size, spacing, bigger buttons, read aloud, vibrate on tap, delete-all</td><td class="yes">Done</td><td class="yes">Done</td><td>Clear font falls back to bold system sans on Android (no bundled Atkinson Hyperlegible).</td></tr>
+        <tr><td>Finished history list</td><td class="yes">Done</td><td class="yes">Done</td><td>Sorted by completion time.</td></tr>
+        <tr><td>Release signing, store listing, CameraX</td><td class="no">n/a</td><td class="no">Next</td><td>Debug APK only so far.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ============================== VERIFICATION -->
+  <h2><span class="num">7</span>How it was verified</h2>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card outline"><h3>Prototype</h3><ul class="clean"><li><code>node --test</code> → <b>18 / 18 pass</b> (parser, reminders, settings, knob maths, numerals, i18n).</li><li>Headless Edge e2e → <b>15 / 15 pass</b>, no console errors; screenshots in <code>docs/screenshots/</code>.</li><li><code>node --check</code> clean on every module.</li></ul></div>
+    <div class="card outline"><h3>Native Android</h3><ul class="clean gold"><li><code>gradle -p android assembleDebug</code> → <b>BUILD SUCCESSFUL</b> (see <code>android/README.md</code> for the exact APK path).</li><li><code>gradle -p android testDebugUnitTest</code> → <b>18 JVM tests pass</b> (parser, durations, settings, reminders).</li><li>Emulator: see handover / <code>projects/STATE.md</code> for the latest run status (hardware acceleration is limited on this PC).</li></ul></div>
+    <div class="card outline"><h3>Toolchain (user-scope, no admin)</h3><ul class="clean peri"><li>Temurin JDK 21 → <code>%USERPROFILE%\tools\jdk-21</code></li><li>Gradle 8.9 → <code>%USERPROFILE%\tools\gradle-8.9</code></li><li>Android SDK → <code>%LOCALAPPDATA%\Android\Sdk</code> (platform-tools, android-35, build-tools 35.0.0, emulator + android-35 google_apis x86_64 image)</li><li>Dot-source <code>tools/android-env.ps1</code> before building.</li></ul></div>
+  </div>
+
+  <!-- ============================== ROADMAP -->
+  <h2><span class="num">8</span>Roadmap</h2>
+  <div class="grid g4" style="margin-top:16px">
+    <div class="card"><div class="chip peri" style="margin-bottom:10px">Now</div><h3>Native parity polish</h3><p class="muted" style="margin:0;font-size:14.5px">Run on a real device / accelerated emulator, check Arabic TTS + STT availability, tune alarm full-screen behaviour on Android 14–15.</p></div>
+    <div class="card"><div class="chip gold" style="margin-bottom:10px">Next</div><h3>CameraX in-app recorder</h3><p class="muted" style="margin:0;font-size:14.5px">Replace the system-camera shortcut with an in-app ≤10 s recorder matching the prototype modal (ready → recording countdown → use / retake).</p></div>
+    <div class="card"><div class="chip" style="margin-bottom:10px">Then</div><h3>Release readiness</h3><p class="muted" style="margin:0;font-size:14.5px">Release keystore + R8 config, adaptive launcher icon, Arabic/English store listing, privacy note (no data collected).</p></div>
+    <div class="card"><div class="chip green" style="margin-bottom:10px">Later</div><h3>Extras</h3><p class="muted" style="margin:0;font-size:14.5px">Bundle Atkinson Hyperlegible for “Clear font”, wear/tile quick-start, multi-reminder summary widget, caregiver export (opt-in).</p></div>
+  </div>
+
+  <footer>
+    <p><b>Nseet · نسيت</b> — project folder <code>workspace-blueprint/projects/senior-citizen-reminder/</code> · this page: <code>docs/visual-summary.html</code> · screenshots: <code>docs/screenshots/</code> · native app: <code>android/</code> · prototype: <code>prototype/</code> · handover: <code>workspace-blueprint/handover/ACTIVE.md</code>.</p>
+  </footer>
+</div>
+</body>
+</html>

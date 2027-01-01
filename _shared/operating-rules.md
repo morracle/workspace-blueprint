@@ -1,0 +1,34 @@
+# Operating rules
+
+> Moved out of `CLAUDE.md` on 2027-01-01 (ICM alignment) so the map stays a short routing file. The rules below are unchanged. `CLAUDE.md` links here; these rules apply to every agent and every workspace.
+
+- Start of session: after `CLAUDE.md`, if `handover/ACTIVE.md` exists with `status: active`, read it and follow its "Read these first" list before anything else.
+- Route before you read. Use the routing table in `CLAUDE.md`; do not scan the whole tree.
+- Load the smallest set of files that can do the task. Skip what the row says to skip.
+- End of session / switching AI / context nearly full: use the `handover` skill to write `handover/ACTIVE.md`.
+- Code work is never "done" at the first green build: before handover on any software project, run the `maintenance-loop` skill once (verify gate → static audit → runtime smoke → bug-class sweep → fix → re-verify). During a session, when the user asks for a bug/maintenance/QA pass or says "find and fix", run that loop autonomously and only stop for destructive actions, external side effects, product decisions, or missing devices/credentials.
+- Every artifact starts with YAML frontmatter: `title`, `status`, `created`,
+  `updated`. Optional: `tags`, `skills`.
+- Valid statuses: `draft`, `review`, `approved`, `scheduled`, `final`,
+  `published`, `archived`.
+- New artifacts: use `node tools/new.mjs` so the folder, filename and template
+  are right the first time.
+- Publish a reviewed draft with `node tools/publish.mjs <slug>`: it writes
+  `writing-room/published/`, archives the draft, and scaffolds the `community/social/`
+  note. Confirm with the user before publishing.
+- Never edit `archive/` or anything with `status: final` or `status: published`
+  unless the user explicitly asks.
+- Secrets (`.env`, keys, tokens) never live in this workspace. Do not read,
+  print or copy them.
+- Ask before deleting files or moving work between workspaces.
+- If the routing table does not cover a task, ask. If the task will recur, add a row.
+- After structural changes, run `node tools/doctor.mjs`.
+
+## Structure rules (ICM)
+
+- One canonical map: `CLAUDE.md`. `AGENTS.md` only points to it.
+- Each project under `projects/` has one point of contact: `projects/<project>/CONTEXT.md`, plus its own `STATE.md` and `skills/`.
+- Each production stage (`briefs/`, `specs/`, `builds/`, `outputs/`) has a `CONTEXT.md` contract: Inputs, Process, Outputs, Check. Nothing moves to the next stage until the check passes.
+- State has one home per kind: a project's `STATE.md` is its durable memory; stage outputs and frontmatter show pipeline status; `handover/ACTIVE.md` is the session bridge. See `projects/STATE.md`.
+- Skills live once in the root `skills/` unless they are used by only one project (then `projects/<project>/skills/`). Every skill folder is listed in `skills/README.md`.
+- Structure method: `skills/icm-folder-structure/SKILL.md`.

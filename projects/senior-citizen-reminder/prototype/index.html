@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081512">
+  <title>نسيت · Nseet</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name" data-i18n="app.name">نسيت</span>
+          <span class="brand-tag" data-i18n="app.tagline">تذكير بما يهم</span>
+        </div>
+      </div>
+      <button id="btn-settings" class="btn ghost" type="button">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span data-i18n="common.settings">الإعدادات</span>
+      </button>
+    </header>
+
+    <main id="screen-home" class="screen">
+      <section class="card composer" aria-labelledby="home-title">
+        <h1 id="home-title" class="headline" data-i18n="home.title">ماذا تفعل الآن؟</h1>
+        <p class="muted" data-i18n="home.subtitle">قلها أو صوّرها واضبط الوقت — ونحن سنذكّرك.</p>
+
+        <label class="field-label" for="task-input" data-i18n="composer.taskLabel">المهمة</label>
+        <input id="task-input" class="task-input" type="text" autocomplete="off" enterkeyhint="done" data-i18n-placeholder="composer.taskPlaceholder">
+        <p id="composer-hint" class="hint" aria-live="polite"></p>
+
+        <div class="action-row">
+          <button id="btn-mic" class="action-btn mic" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>
+            <span id="mic-label" data-i18n="btn.mic">تحدّث بالمهمة</span>
+          </button>
+          <button id="btn-camera" class="action-btn camera" type="button">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l6-3v9l-6-3z"/></svg>
+            <span data-i18n="btn.camera">سجّل فيديو</span>
+          </button>
+        </div>
+
+        <div id="video-chip" class="video-chip" hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span id="video-chip-text"></span>
+          <button id="btn-remove-video" class="btn small ghost" type="button" data-i18n="btn.delete">حذف</button>
+        </div>
+
+        <div id="duration-section" class="duration-section">
+          <h2 class="section-label" data-i18n="composer.durationLabel">كم من الوقت ستستغرق؟</h2>
+
+          <div id="duration-controls" class="duration-controls">
+            <div id="knob-wrap" class="knob-wrap">
+              <div id="knob" class="knob" role="slider" tabindex="0" aria-valuemin="5" aria-valuemax="120" aria-valuenow="30" aria-orientation="horizontal">
+                <div class="knob-ring" aria-hidden="true"></div>
+                <div class="knob-dial">
+                  <div class="knob-marker" aria-hidden="true"></div>
+                  <div class="knob-center">
+                    <span id="knob-value" class="knob-value">30</span>
+                    <span id="knob-unit" class="knob-unit">دقيقة</span>
+                  </div>
+                </div>
+              </div>
+              <div id="steppers" class="steppers">
+                <button id="btn-less" class="step-btn" type="button">
+                  <span class="step-symbol" aria-hidden="true">−</span>
+                  <span data-i18n="composer.decrease">وقت أقل</span>
+                </button>
+                <button id="btn-more" class="step-btn" type="button">
+                  <span class="step-symbol" aria-hidden="true">+</span>
+                  <span data-i18n="composer.increase">وقت أكثر</span>
+                </button>
+              </div>
+              <p id="duration-full" class="duration-full" aria-live="polite"></p>
+            </div>
+
+            <div id="number-wrap" class="number-wrap">
+              <label class="field-label" for="duration-input" data-i18n="composer.numberLabel">الدقائق (من 5 إلى 120)</label>
+              <input id="duration-input" class="number-input" type="number" min="5" max="120" step="5" inputmode="numeric">
+              <p id="duration-number-full" class="duration-full"></p>
+            </div>
+          </div>
+
+          <p id="duration-off" class="muted" hidden></p>
+        </div>
+
+        <button id="btn-save" class="btn gold huge" type="button">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span data-i18n="btn.save">ابدأ التذكير</span>
+        </button>
+      </section>
+
+      <section class="list-section" aria-labelledby="active-heading">
+        <div class="list-head">
+          <h2 id="active-heading" data-i18n="list.active">التذكيرات</h2>
+        </div>
+        <div id="active-empty" class="empty">
+          <p data-i18n="list.empty">لا توجد تذكيرات بعد.</p>
+          <p class="muted" data-i18n="list.emptyHint">اضغط الميكروفون أو الكاميرا لإضافة واحد.</p>
+        </div>
+        <ul id="active-list" class="reminder-list"></ul>
+      </section>
+
+      <section class="list-section" aria-labelledby="history-heading">
+        <div class="list-head">
+          <h2 id="history-heading" data-i18n="list.history">المنتهية</h2>
+        </div>
+        <div id="history-empty" class="empty">
+          <p data-i18n="list.noHistory">لم ينتهِ شيء بعد.</p>
+        </div>
+        <ul id="history-list" class="reminder-list"></ul>
+      </section>
+    </main>
+
+    <main id="screen-settings" class="screen" hidden>
+      <div class="settings-head">
+        <button id="btn-back" class="btn ghost" type="button">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="back-icon"><path class="back-arrow" d="M15 5l-7 7 7 7"/></svg>
+          <span data-i18n="common.back">رجوع</span>
+        </button>
+        <h1 class="headline" data-i18n="settings.title">الإعدادات</h1>
+        <p class="muted" data-i18n="settings.subtitle">اختر ما يناسبك. كل شيء محفوظ على هذا الجهاز.</p>
+      </div>
+      <div id="settings-body" class="settings-body"></div>
+    </main>
+  </div>
+
+  <!-- Welcome / language choice -->
+  <div id="welcome" class="overlay center" hidden>
+    <div class="modal welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <h1 id="welcome-title" class="welcome-title" data-i18n="welcome.title">أهلاً بك</h1>
+      <p class="welcome-sub" data-i18n="welcome.subtitle">اختر لغتك</p>
+      <div class="welcome-actions">
+        <button id="btn-lang-ar" class="btn primary huge" type="button" lang="ar">العربية</button>
+        <button id="btn-lang-en" class="btn huge" type="button" lang="en">English</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alarm -->
+  <div id="alarm" class="overlay alarm" hidden>
+    <div class="modal alarm-card" role="alertdialog" aria-modal="true" aria-labelledby="alarm-title">
+      <div class="alarm-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      </div>
+      <h1 id="alarm-title" class="alarm-title" data-i18n="alarm.title">حان وقت التحقق</h1>
+      <p id="alarm-due" class="muted"></p>
+      <p id="alarm-task" class="alarm-task"></p>
+      <div class="alarm-actions">
+        <button id="alarm-video" class="btn huge" type="button" hidden>
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l6-3v9l-6-3z"/></svg>
+          <span data-i18n="btn.watchVideo">شاهد الفيديو</span>
+        </button>
+        <button id="alarm-done" class="btn primary huge" type="button" data-i18n="btn.done">تم</button>
+        <button id="alarm-snooze" class="btn huge" type="button" data-i18n="btn.snooze">ذكّرني بعد 5 دقائق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Camera recorder -->
+  <div id="camera-modal" class="overlay" hidden>
+    <div class="modal camera-card" role="dialog" aria-modal="true" aria-labelledby="camera-title">
+      <h1 id="camera-title" class="headline" data-i18n="camera.title">سجّل تذكيراً بالفيديو</h1>
+      <p id="camera-pitch" class="muted" data-i18n="camera.pitch"></p>
+      <div class="camera-stage">
+        <video id="camera-preview" playsinline muted></video>
+        <div id="camera-count" class="camera-count" hidden></div>
+      </div>
+      <p id="camera-status" class="hint" aria-live="polite"></p>
+      <div class="camera-actions">
+        <button id="camera-record" class="btn primary huge" type="button" data-i18n="camera.record">ابدأ التسجيل</button>
+        <button id="camera-use" class="btn primary huge" type="button" data-i18n="camera.use" hidden>استخدم هذا الفيديو</button>
+        <button id="camera-retake" class="btn huge" type="button" data-i18n="camera.retake" hidden>أعد التسجيل</button>
+        <button id="camera-cancel" class="btn ghost huge" type="button" data-i18n="camera.cancel">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video playback -->
+  <div id="video-modal" class="overlay" hidden>
+    <div class="modal video-card" role="dialog" aria-modal="true" aria-labelledby="video-title">
+      <h1 id="video-title" class="headline" data-i18n="video.title">تذكيرك المصوّر</h1>
+      <div class="video-stage">
+        <video id="video-player" playsinline controls></video>
+      </div>
+      <p id="video-status" class="hint" aria-live="polite" hidden></p>
+      <div class="video-actions">
+        <button id="video-close" class="btn primary huge" type="button" data-i18n="video.close">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript>Nseet needs JavaScript to run.</noscript>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

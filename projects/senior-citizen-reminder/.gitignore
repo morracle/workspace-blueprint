@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+android/app/build/
+
+# Local properties
+local.properties
+
+# Android studio specific files
+*.iml
+/.idea/
+/.gradle/
+
+# Logs
+logs/*.log
+
+# Recorded voice inputs (user research)
+recordings/
+
+# Environment variables
+.env

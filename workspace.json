@@ -1,0 +1,112 @@
+{
+  "name": "workspace-blueprint",
+  "version": "1.0.0",
+  "rootFiles": ["CLAUDE.md", "AGENTS.md", "README.md", "workspace.json", "package.json"],
+  "workspaces": {
+    "writing-room": {
+      "context": "writing-room/CONTEXT.md",
+      "state": "writing-room/STATE.md"
+    },
+    "production": {
+      "context": "production/CONTEXT.md",
+      "state": "production/STATE.md"
+    },
+    "community": {
+      "context": "community/CONTEXT.md",
+      "state": "community/STATE.md"
+    },
+    "projects": {
+      "context": "projects/CONTEXT.md",
+      "state": "projects/STATE.md"
+    }
+  },
+  "handover": {
+    "active": "handover/ACTIVE.md",
+    "archiveDir": "handover/archive",
+    "readme": "handover/README.md"
+  },
+  "stateStaleAfterDays": 30,
+  "rules": [
+    {
+      "name": "writing drafts",
+      "dir": "writing-room/drafts",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*--(?:draft|v[0-9]+)\\.md$",
+      "example": "api-design--draft.md",
+      "statuses": ["draft", "review"],
+      "artifact": true
+    },
+    {
+      "name": "published pieces",
+      "dir": "writing-room/published",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+      "example": "api-design.md",
+      "statuses": ["published"],
+      "artifact": true
+    },
+    {
+      "name": "production briefs",
+      "dir": "production/briefs",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.brief\\.md$",
+      "example": "folder-demo.brief.md",
+      "statuses": ["draft", "approved"],
+      "artifact": true
+    },
+    {
+      "name": "production specs",
+      "dir": "production/specs",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.spec\\.md$",
+      "example": "folder-demo.spec.md",
+      "statuses": ["draft", "approved", "final"],
+      "artifact": true
+    },
+    {
+      "name": "production outputs",
+      "dir": "production/outputs",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.out\\.md$",
+      "example": "folder-demo.out.md",
+      "statuses": ["final"],
+      "artifact": true
+    },
+    {
+      "name": "newsletters",
+      "dir": "community/newsletters",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+      "example": "2026-03-launch-week.md",
+      "statuses": ["draft", "scheduled", "published"],
+      "artifact": true
+    },
+    {
+      "name": "social posts",
+      "dir": "community/social",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+      "example": "2026-03-12-linkedin-folders.md",
+      "statuses": ["draft", "scheduled", "published"],
+      "artifact": true
+    },
+    {
+      "name": "events",
+      "dir": "community/events",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+      "example": "2026-04-08-live-q-and-a.md",
+      "statuses": ["draft", "scheduled", "published"],
+      "artifact": true
+    },
+    {
+      "name": "community docs",
+      "dir": "community/docs",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+      "example": "community-guidelines.md",
+      "statuses": ["draft", "review", "published"],
+      "artifact": true
+    },
+    {
+      "name": "handover archive",
+      "dir": "handover/archive",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+      "example": "2026-12-28-session-handover.md",
+      "statuses": ["archived"],
+      "artifact": true,
+      "requiredKeys": ["title", "status", "created", "updated", "tool"]
+    }
+  ]
+}

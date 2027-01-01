@@ -1,0 +1,13 @@
+{
+  "name": "workspace-blueprint",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Three-layer folder workspace for AI-assisted work: reconstructed from a video walkthrough and extended.",
+  "scripts": {
+    "doctor": "node tools/doctor.mjs",
+    "new": "node tools/new.mjs",
+    "publish": "node tools/publish.mjs",
+    "handover": "node tools/handover.mjs"
+  }
+}

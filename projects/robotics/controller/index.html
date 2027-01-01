@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MiP Controller</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <h1>MiP Controller</h1>
+          <p class="subtitle">WowWee MiP · Bluetooth LE · Windows</p>
+        </div>
+      </div>
+      <div class="connection">
+        <div id="battery-widget" class="battery-widget" data-level="unknown" role="img" aria-label="Battery level unknown" hidden>
+          <span class="battery-icon" aria-hidden="true"><span id="battery-fill" class="battery-fill"></span></span>
+          <span class="battery-readout">
+            <strong id="battery-percent">—</strong>
+            <span id="battery-volts" class="battery-volts"></span>
+          </span>
+        </div>
+        <span id="status-pill" class="pill pill-off"><span class="dot"></span><span id="status-text">Not connected</span></span>
+        <button id="btn-connect" class="btn btn-primary">Connect MiP</button>
+        <button id="btn-show-all" class="btn btn-ghost" title="Use this if MiP does not appear by name">Show all devices</button>
+        <button id="btn-simulate" class="btn btn-ghost" title="Try every control against a fake robot">Simulate</button>
+        <button id="btn-disconnect" class="btn btn-danger-ghost" hidden>Disconnect</button>
+      </div>
+    </header>
+
+    <section class="telemetry" aria-label="Robot telemetry">
+      <div class="stat"><span class="stat-label">Battery</span><span id="stat-battery" class="stat-value">—</span></div>
+      <div class="stat"><span class="stat-label">Posture</span><span id="stat-posture" class="stat-value">—</span></div>
+      <div class="stat"><span class="stat-label">Firmware</span><span id="stat-firmware" class="stat-value">—</span></div>
+      <div class="stat"><span class="stat-label">Hardware</span><span id="stat-hardware" class="stat-value">—</span></div>
+      <div class="stat"><span class="stat-label">Odometer</span><span id="stat-odometer" class="stat-value">—</span></div>
+      <div class="stat stat-device"><span class="stat-label">Device</span><span id="stat-device" class="stat-value">—</span></div>
+    </section>
+
+    <main class="grid">
+      <section class="card card-drive" aria-labelledby="h-drive">
+        <div class="card-head">
+          <h2 id="h-drive">Drive</h2>
+          <span class="hint">Stick, WASD or arrow keys</span>
+        </div>
+        <div class="drive-layout">
+          <div id="joystick" class="joystick" role="application" aria-label="Drive joystick">
+            <div class="joystick-ring"></div>
+            <div class="joystick-axis joystick-axis-x"></div>
+            <div class="joystick-axis joystick-axis-y"></div>
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+          <div class="drive-side">
+            <label class="field" for="speed">
+              <span class="field-label">Speed limit <strong id="speed-value">80%</strong></span>
+              <input id="speed" type="range" min="10" max="100" step="5" value="80">
+            </label>
+            <button id="btn-stop" class="btn-stop">STOP</button>
+            <p class="fineprint">Release the stick or keys to stop. Drag the big knob or use the keyboard.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-actions" aria-labelledby="h-actions">
+        <div class="card-head"><h2 id="h-actions">Actions</h2></div>
+        <div class="row">
+          <button class="btn" data-action="get-up-auto">Get up</button>
+          <button class="btn" data-action="fall-back">Lie on back</button>
+          <button class="btn" data-action="fall-face">Face down</button>
+        </div>
+        <div class="row">
+          <label class="inline-field" for="game-mode">Game mode</label>
+          <select id="game-mode" class="grow"></select>
+          <button id="btn-set-game-mode" class="btn">Set</button>
+        </div>
+        <div class="row segmented" role="group" aria-label="Radar and gesture mode">
+          <button class="btn seg" data-radar="off">Off</button>
+          <button class="btn seg" data-radar="gesture">Gesture</button>
+          <button class="btn seg" data-radar="radar">Radar</button>
+        </div>
+        <div class="row">
+          <button id="btn-clap-on" class="btn">Clap on</button>
+          <button id="btn-clap-off" class="btn">Clap off</button>
+          <button id="btn-sleep" class="btn" title="Powers down MiP's Bluetooth radio">Sleep</button>
+        </div>
+      </section>
+
+      <section class="card card-lights" aria-labelledby="h-lights">
+        <div class="card-head"><h2 id="h-lights">Lights</h2></div>
+        <div class="lights-grid">
+          <div class="light-block">
+            <span class="field-label">Chest LED</span>
+            <div class="color-row">
+              <input id="chest-color" type="color" value="#00e5ff" aria-label="Chest LED colour">
+              <div id="swatches" class="swatches"></div>
+            </div>
+            <div class="row">
+              <button id="btn-chest-apply" class="btn">Set</button>
+              <button id="btn-chest-flash" class="btn">Flash</button>
+              <button id="btn-chest-off" class="btn">Off</button>
+            </div>
+          </div>
+          <div class="light-block">
+            <span class="field-label">Head LEDs</span>
+            <div id="head-leds" class="head-leds"></div>
+            <div class="row">
+              <button id="btn-head-apply" class="btn">Set head LEDs</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-sound" aria-labelledby="h-sound">
+        <div class="card-head"><h2 id="h-sound">Sound</h2></div>
+        <div class="row">
+          <label class="inline-field" for="volume">Volume</label>
+          <input id="volume" type="range" min="0" max="7" step="1" value="5">
+          <span id="volume-value" class="mono">5/7</span>
+          <button id="btn-volume-set" class="btn">Set</button>
+        </div>
+        <div class="row">
+          <select id="sound-select" class="grow" aria-label="Sound"></select>
+          <button id="btn-play-sound" class="btn">Play</button>
+          <button id="btn-stop-sound" class="btn">Stop</button>
+        </div>
+      </section>
+
+      <section class="card card-precision" aria-labelledby="h-precision">
+        <div class="card-head"><h2 id="h-precision">Precision moves</h2></div>
+        <div class="row">
+          <label class="inline-field" for="drive-distance">Distance (cm, ±)</label>
+          <input id="drive-distance" class="num" type="number" min="-255" max="255" step="1" value="30">
+          <label class="inline-field" for="drive-turn">Turn (°)</label>
+          <input id="drive-turn" class="num" type="number" min="-360" max="360" step="5" value="0">
+          <button id="btn-drive-distance" class="btn">Drive</button>
+        </div>
+        <div class="row">
+          <label class="inline-field" for="turn-angle">Angle (°)</label>
+          <input id="turn-angle" class="num" type="number" min="0" max="360" step="5" value="90">
+          <button id="btn-turn-left" class="btn">Turn left</button>
+          <button id="btn-turn-right" class="btn">Turn right</button>
+        </div>
+        <div class="row">
+          <button id="btn-odo-read" class="btn">Read odometer</button>
+          <button id="btn-odo-reset" class="btn btn-ghost">Reset odometer</button>
+        </div>
+      </section>
+
+      <section class="card card-log" aria-labelledby="h-log">
+        <div class="card-head">
+          <h2 id="h-log">Bluetooth log</h2>
+          <button id="btn-clear-log" class="btn btn-small btn-ghost" title="Clear the on-screen log only; the log file keeps the history">Clear view</button>
+        </div>
+        <div class="row log-actions">
+          <button class="btn btn-small" data-query="status">Status</button>
+          <button class="btn btn-small" data-query="version">Firmware</button>
+          <button class="btn btn-small" data-query="hardware">Hardware</button>
+          <button class="btn btn-small" data-query="volume">Volume</button>
+          <button class="btn btn-small" data-query="odometer">Odometer</button>
+          <button class="btn btn-small" data-query="leds">LEDs</button>
+        </div>
+        <div id="log" class="log" role="log" aria-live="off"></div>
+        <p class="fineprint log-file-note">Every line is also appended to <code id="log-file-path">projects/robotics/mip-controller.log</code>. <span id="log-file-status">Checking log file…</span></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      Uses the public WowWee MiP BLE protocol. Runs locally in Edge or Chrome with Web Bluetooth; nothing leaves this PC.
+    </footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
