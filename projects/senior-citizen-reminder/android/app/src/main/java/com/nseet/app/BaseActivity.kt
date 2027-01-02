@@ -358,7 +358,11 @@ abstract class BaseActivity : Activity() {
         } else {
             val h = (resources.displayMetrics.widthPixels * 0.58f).toInt().coerceAtMost(dp(300f))
             video = VideoView(this).apply {
-                setBackgroundColor(Color.BLACK)
+                // A SurfaceView draws behind the window. An opaque background on the view is
+                // painted over that hole, which hid the picture (black screen, sound only).
+                // No background here, and media-overlay order keeps it above the dialog window
+                // but below the dialog's own views.
+                setZOrderMediaOverlay(true)
                 layoutParams = lp(h = h, top = 14f, bottom = 14f)
             }
             card.addView(video)
@@ -430,7 +434,7 @@ abstract class BaseActivity : Activity() {
             "tapFeedback mode=${settings.feedbackMode} vibrateOnTap=${settings.vibrateOnTap} " +
                 "chime=${channels.chime} vibe=${channels.vibration}",
         )
-        if (channels.chime) beep()
+        // 2027-01-02: the old tap beep is removed; the soft click (TapSound) is the tap sound.
         if (channels.vibration) {
             try {
                 val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
@@ -455,7 +459,7 @@ abstract class BaseActivity : Activity() {
             }
         } catch (_: Exception) {
         }
-        if (settings.feedbackMode != "spoken") beep()
+        // 2027-01-02: no beep here any more; the soft click (TapSound) plays on the tap.
     }
 
     fun toast(text: CharSequence) {

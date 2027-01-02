@@ -33,10 +33,16 @@ class FeedbackPolicyTest {
 
     // ---------------------------------------------------------------- tap gating
 
-    @Test fun tap_chimeVibrate_withVibrateOnTap_beepsAndVibrates() {
+    @Test fun tap_chimeVibrate_withVibrateOnTap_vibrates() {
+        // 2027-01-02: taps no longer play the old beep; the soft click is the tap sound.
         val t = FeedbackPolicy.forTap(FeedbackPolicy.MODE_CHIME_VIBRATE, vibrateOnTap = true)
-        assertTrue(t.chime)
         assertTrue(t.vibration)
+    }
+
+    @Test fun tapSound_isSoftClick_gatedLikeKnob() {
+        assertTrue(FeedbackPolicy.forTapClick(FeedbackPolicy.MODE_CHIME_VIBRATE, ringerNormal = true))
+        assertFalse(FeedbackPolicy.forTapClick(FeedbackPolicy.MODE_SPOKEN, ringerNormal = true))
+        assertFalse(FeedbackPolicy.forTapClick(FeedbackPolicy.MODE_CHIME_VIBRATE, ringerNormal = false))
     }
 
     @Test fun tap_chimeVibrate_withoutVibrateOnTap_beepsOnly() {

@@ -89,3 +89,9 @@ tool: "Grok Bot"
 - Emulator logcat: soft click on Settings, camera, switches, dropdown open and pick; Start plays only the two-knock confirm; knob plays woody and glassy with no soft click.
 - Screenshots: design_assets/nseet-glass-v2/v3before-settings-dark-{en,ar}.png, v3after-settings-dark-{en,ar}.png, v3after-settings-dropdown-open-dark-en.png.
 - Not merged. Still open: Start two-knock and Knob sound setting kept as built; older questions on record animations and the Dec 31 phone test.
+
+## Update 2027-01-02: old tap beep removed, video playback fixed
+
+- Old tap beep removed from tapFeedback() and selectionFeedback(), and from the Record video button press. Tap vibration stays. Knob ticks, Start two-knock, voice start/stop beeps and the alarm chime are unchanged.
+- Video playback black screen: the recording is fine (H.264 1280x720, rotation -90, plus AMR audio). The player VideoView is a SurfaceView drawn behind the window, and its opaque black background was painted over the video hole. Fix: removed the black background and set media-overlay order. Emulator playback now shows the video frame.
+- Note: on emulator-5554 the system camera crashes when recording is started from Nseet (Record video): "No valid video file descriptor", because Nseet passes no EXTRA_OUTPUT. The standalone camera app records fine. Not changed here.

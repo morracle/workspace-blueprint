@@ -963,9 +963,9 @@ class MainActivity : BaseActivity() {
 
     /** Beep + short vibration (used for voice start/stop and camera start).
      * With feedbackMode "chime_only" only the beep is played (sound only). */
-    private fun hapticOneShot() {
-        AppLog.i("NseetFB", "hapticOneShot mode=${settings.feedbackMode}")
-        beep()
+    private fun hapticOneShot(sound: Boolean = true) {
+        AppLog.i("NseetFB", "hapticOneShot mode=${settings.feedbackMode} sound=" + sound)
+        if (sound) beep()
         if (settings.feedbackMode != "chime_only") {
             try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)) } catch (e: Exception) { AppLog.w("NseetFB", "action vibration failed", e) }
         }
@@ -1056,8 +1056,8 @@ class MainActivity : BaseActivity() {
     private fun openCamera() {
         if (!settings.videoEnabled) return
         stopSpeaking()
-        // Haptic feedback when camera video starts
-        hapticOneShot()
+        // Camera button press: vibration only; the soft click (TapSound) is the tap sound.
+        hapticOneShot(sound = false)
         val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
             putExtra(MediaStore.EXTRA_DURATION_LIMIT, MAX_VIDEO_SECONDS)
             putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0)
