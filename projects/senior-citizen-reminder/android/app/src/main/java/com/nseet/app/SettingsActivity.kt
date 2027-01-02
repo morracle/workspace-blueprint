@@ -117,6 +117,12 @@ class SettingsActivity : BaseActivity() {
                     hint = R.string.settings_voiceAnimationHint,
                     options = RecordingAnimation.OPTIONS,
                 ),
+                RowDef.Choice(
+                    "recordGuidance",
+                    R.string.settings_recordGuidance,
+                    hint = R.string.settings_recordGuidanceHint,
+                    options = RecordGuidance.OPTIONS,
+                ),
             ),
             R.string.settings_group_privacy to listOf(RowDef.Privacy),
         )
@@ -461,6 +467,7 @@ class SettingsActivity : BaseActivity() {
         row.key == "durationControl" -> settings.durationControl
         row.key == "feedbackMode" -> settings.feedbackMode
         row.key == "voiceAnimation" -> settings.voiceAnimation
+        row.key == "recordGuidance" -> settings.recordGuidance
         row.key == "knobSound" -> settings.knobSound
         else -> ""
     }
@@ -561,6 +568,12 @@ class SettingsActivity : BaseActivity() {
             "glassy" -> R.string.settings_knobSound_glassy
             "off" -> R.string.settings_knobSound_off
             else -> R.string.settings_knobSound_woody
+        }
+        "recordGuidance" -> when (option) {
+            RecordGuidance.STEPS -> R.string.settings_recordGuidance_steps
+            RecordGuidance.QUICK -> R.string.settings_recordGuidance_quick
+            RecordGuidance.OFF -> R.string.settings_recordGuidance_off
+            else -> R.string.settings_recordGuidance_both
         }
         "voiceAnimation" -> when (option) {
             RecordingAnimation.GLOW -> R.string.settings_voiceAnimation_breathingGlow
@@ -815,7 +828,7 @@ class SettingsActivity : BaseActivity() {
                 intent.putExtra(EXTRA_SCROLL, scroll.scrollY)
                 recreate()
             }
-            "defaultDuration", "feedbackMode", "durationControl", "voiceAnimation", "knobSound", "caregiverEnabled", "caregiverDelayMin", "caregiverTelegramEnabled", "caregiverNtfyEnabled" -> {
+            "defaultDuration", "feedbackMode", "durationControl", "voiceAnimation", "recordGuidance", "knobSound", "caregiverEnabled", "caregiverDelayMin", "caregiverTelegramEnabled", "caregiverNtfyEnabled" -> {
                 if (key == "caregiverNtfyEnabled" && value == true && settings.caregiverNtfyTopic.length < CaregiverAlert.MIN_NTFY_TOPIC_LENGTH) {
                     settings = settings.update("caregiverNtfyTopic", CaregiverAlert.generateNtfyTopic())
                     store.saveSettings(settings)

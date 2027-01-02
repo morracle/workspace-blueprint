@@ -60,7 +60,7 @@ class DebugReceiver : BroadcastReceiver() {
                 }
                 "setting" -> {
                     val key = intent.getStringExtra("key") ?: ""
-                    if (key in listOf("durationControl", "mode", "voiceAnimation", "feedbackMode")) {
+                    if (key in listOf("durationControl", "mode", "voiceAnimation", "feedbackMode", "recordGuidance")) {
                         store.saveSettings(store.loadSettings().update(key, value ?: ""))
                         msg = "setting " + key + "=" + value
                         open(context, Intent(context, MainActivity::class.java))

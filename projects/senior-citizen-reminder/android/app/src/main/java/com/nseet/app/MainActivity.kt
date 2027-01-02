@@ -54,6 +54,11 @@ import kotlin.math.roundToInt
 class MainActivity : BaseActivity() {
 
     private lateinit var scroll: ScrollView
+    private lateinit var guidanceOverlay: GuidanceOverlay
+    private lateinit var saveButton: TextView
+    private var guidance = RecordGuidance.State()
+    private var guidanceRenderKey: String? = null
+    private val guidanceHighlights = ArrayList<View>()
     private var undoBar: LinearLayout? = null
     private lateinit var ringLabel: TextView
     private lateinit var hintView: TextView
@@ -187,6 +192,16 @@ class MainActivity : BaseActivity() {
             inputSource = savedInstanceState.getString(STATE_SOURCE, "manual") ?: "manual"
             hintText = savedInstanceState.getString(STATE_HINT, "") ?: ""
             hintKind = savedInstanceState.getString(STATE_HINT_KIND, "") ?: ""
+            val phase = savedInstanceState.getString("guidancePhase")
+            val source = savedInstanceState.getString("guidanceSource")
+            if (phase != null && source != null && (pendingAudio || pendingVideo)) {
+                guidance = RecordGuidance.State(
+                    RecordGuidance.Phase.valueOf(phase),
+                    RecordGuidance.Source.valueOf(source),
+                    savedInstanceState.getBoolean("guidanceFocus", false),
+                )
+                guidance = RecordGuidance.changeMode(guidance, settings.recordGuidance).copy(focusTimer = savedInstanceState.getBoolean("guidanceFocus", false) && guidance.phase != RecordGuidance.Phase.IDLE && RecordGuidance.quickStart(settings.recordGuidance))
+            }
         }
         durationInput.setText(knobMinutes.toString())
         updateDurationUi()
@@ -213,6 +228,11 @@ class MainActivity : BaseActivity() {
         outState.putString(STATE_SOURCE, inputSource)
         outState.putString(STATE_HINT, hintText)
         outState.putString(STATE_HINT_KIND, hintKind)
+        if (guidance.phase != RecordGuidance.Phase.IDLE && guidance.source != null) {
+            outState.putString("guidancePhase", guidance.phase.name)
+            outState.putString("guidanceSource", guidance.source!!.name)
+            outState.putBoolean("guidanceFocus", guidance.focusTimer)
+        }
     }
 
     override fun onResume() {
@@ -220,7 +240,7 @@ class MainActivity : BaseActivity() {
         val latest = store.loadSettings()
         val applied = appliedSettings
         if (applied != null && latest != applied) {
-            if (latest.copy(voiceAnimation = applied.voiceAnimation) == applied) {
+            if (latest.copy(voiceAnimation = applied.voiceAnimation, recordGuidance = applied.recordGuidance) == applied) {
                 // Only the recording animation changed: apply it in place, keeping the current screen.
                 settings = latest
                 appliedSettings = latest
@@ -245,6 +265,11 @@ class MainActivity : BaseActivity() {
             }
         }
         if (::activeList.isInitialized) renderReminders()
+        guidance = RecordGuidance.changeMode(guidance, settings.recordGuidance).copy(
+            focusTimer = guidance.focusTimer && RecordGuidance.quickStart(settings.recordGuidance)
+        )
+        renderGuidance()
+        if (guidance.focusTimer) scheduleGuidanceFocus()
         tickHandler.removeCallbacks(tickRunnable)
         tickHandler.post(tickRunnable)
         // Ask for notifications only once the welcome choice is made, so the system dialog
@@ -345,7 +370,14 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18f), dp(16f), dp(18f), dp(52f))
         }
-        scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        val scrollContent = FrameLayout(this)
+        scrollContent.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        guidanceOverlay = GuidanceOverlay(this).apply {
+            rtl = lang == "ar"
+            layoutDirection = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+        scrollContent.addView(guidanceOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        scroll.addView(scrollContent, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         root.addView(scroll)
         undoBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -427,8 +459,10 @@ class MainActivity : BaseActivity() {
         card.addView(hintView)
 
         // Voice + camera buttons sit where the task box used to be.
+        // Fixed physical positions in both languages: video on the left, voice on the right.
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             layoutParams = lp(top = 16f)
         }
         btnMic = LinearLayout(this).apply {
@@ -438,7 +472,7 @@ class MainActivity : BaseActivity() {
             isFocusable = true
             minimumHeight = dp(112f)
             setPadding(dp(10f), dp(14f), dp(10f), dp(14f))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6f) }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(6f) }
             setOnClickListener {
                 // Accessibility / keyboard activation: click toggles recording.
                 toggleVoiceRecording()
@@ -481,7 +515,6 @@ class MainActivity : BaseActivity() {
         btnMic.addView(micLabel)
         // Hold-to-record plays its own soft click on press and on release.
         btnMic.tag = TapSound.VOICE_TAG
-        actionRow.addView(btnMic)
         styleMicButton()
 
         btnCamera = LinearLayout(this).apply {
@@ -500,7 +533,7 @@ class MainActivity : BaseActivity() {
             ),
                 withAlpha(palette.peri, 0.28f),
             )
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6f) }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6f) }
             setOnClickListener {
                 // openCamera() fires hapticOneShot() itself; no tapFeedback()
                 // here to avoid doubling the beep/vibration on one press.
@@ -513,7 +546,16 @@ class MainActivity : BaseActivity() {
         btnCamera.addView(tv(s(R.string.btn_camera), 0.98f, true, palette.periInk, Gravity.CENTER).apply {
             layoutParams = lp(top = 6f)
         })
-        actionRow.addView(btnCamera)
+        for (source in RecordGuidance.buttonsLeftToRight()) {
+            val button = if (source == RecordGuidance.Source.VOICE) btnMic else btnCamera
+            button.layoutDirection = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            button.id = View.generateViewId()
+            actionRow.addView(button)
+        }
+        val readingOrder = RecordGuidance.accessibilityOrder(lang).map {
+            if (it == RecordGuidance.Source.VOICE) btnMic else btnCamera
+        }
+        readingOrder[1].accessibilityTraversalAfter = readingOrder[0].id
         card.addView(actionRow)
 
         // Attached-video chip
@@ -545,11 +587,13 @@ class MainActivity : BaseActivity() {
                 tapFeedback()
                 pendingVideo = false
                 pendingVideoSeconds = 0
+                guidance = RecordGuidance.removed(guidance, RecordGuidance.Source.VIDEO, pendingAudio, false)
                 try {
                     store.pendingVideoFile().delete()
                 } catch (_: Exception) {
                 }
                 renderVideoChip()
+                renderGuidance()
             }
         }
         videoChip.addView(removeVideo)
@@ -590,11 +634,13 @@ class MainActivity : BaseActivity() {
                 tapFeedback()
                 pendingAudio = false
                 pendingAudioSeconds = 0
+                guidance = RecordGuidance.removed(guidance, RecordGuidance.Source.VOICE, false, pendingVideo)
                 try {
                     store.pendingAudioFile().delete()
                 } catch (_: Exception) {
                 }
                 renderAudioChip()
+                renderGuidance()
             }
         }
         audioChip.addView(removeAudio)
@@ -636,8 +682,10 @@ class MainActivity : BaseActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(232f), dp(232f))
             onMinutesChanged = { m ->
                 knobMinutes = m
+                guidanceTimeChosen()
                 updateDurationUi()
             }
+            onTimerTapped = { guidanceTimeChosen() }
             onDetent = { m, _, atEnd -> knobSound?.detent(settings, m, atEnd) }
             onTurnWhileViewing = { leaveViewing() }
             reduceMotion = settings.reduceMotion
@@ -706,6 +754,7 @@ class MainActivity : BaseActivity() {
                 }
                 val value = s?.toString()?.toIntOrNull() ?: return
                 knobMinutes = clampMinutes(value)
+                guidanceTimeChosen()
                 knob.minutes = knobMinutes
                 updateDurationUi(skipNumber = true)
             }
@@ -735,9 +784,11 @@ class MainActivity : BaseActivity() {
         card.addView(durationOff)
 
         val save = hugeButton("✓  " + s(R.string.btn_save), Btn.GOLD) { saveReminder() }
+        saveButton = save
         // Start reminder plays the two-knock confirm instead of the soft tap click.
         save.tag = TapSound.SKIP_TAG
         card.addView(save, lp(top = 20f))
+        installGuidanceAccessibility()
 
         // ---- lists
         activeHeader = tv(s(R.string.list_active), 1.3f, true, palette.ink, Gravity.START).apply {
@@ -822,6 +873,7 @@ class MainActivity : BaseActivity() {
         val before = knobMinutes
         knobMinutes = clampMinutes(minutes)
         knob.minutes = knobMinutes
+        guidanceTimeChosen()
         updateDurationUi()
         // Stepper buttons tick like the knob.
         if (knobMinutes != before) {
@@ -967,6 +1019,7 @@ class MainActivity : BaseActivity() {
             rec.start()
             mediaRecorder = rec
             voiceRecording = true
+            endGuidance()
             audioStartAt = System.currentTimeMillis()
             startVoiceMeter()
             updateMicUi()
@@ -1017,6 +1070,7 @@ class MainActivity : BaseActivity() {
                 renderAudioChip()
                 applyHint(s(R.string.composer_voiceNoteAttached, elapsedSec.toString()), "ok")
                 hapticOneShot(control = FeedbackPolicy.Control.VOICE_RECORD_STOP)
+                finishRecordingGuidance(RecordGuidance.Source.VOICE)
             } else {
                 pendingAudio = false
                 pendingAudioSeconds = 0
@@ -1206,6 +1260,7 @@ class MainActivity : BaseActivity() {
         } catch (_: Exception) {
         }
         captureWithOutput = true
+        endGuidance()
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(this, VideoRecorderActivity::class.java), REQ_VIDEO)
@@ -1219,7 +1274,10 @@ class MainActivity : BaseActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_VIDEO) return
-        if (resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) {
+            endGuidance()
+            return
+        }
         // Confirmation feedback for video recording
         if (settings.feedbackMode == "spoken") {
             speak(s(R.string.composer_videoRecorded))
@@ -1236,6 +1294,7 @@ class MainActivity : BaseActivity() {
             pendingVideo = true
             renderVideoChip()
             applyHint("", "")
+            finishRecordingGuidance(RecordGuidance.Source.VIDEO)
             AppLog.i("Camera", "recorded video via EXTRA_OUTPUT, " + pending.length() + " bytes")
             return
         }
@@ -1254,6 +1313,7 @@ class MainActivity : BaseActivity() {
             pendingVideo = true
             renderVideoChip()
             applyHint("", "")
+            finishRecordingGuidance(RecordGuidance.Source.VIDEO)
         } catch (e: Exception) {
             AppLog.e("Camera", "failed to import recorded video", e)
             pendingVideo = false
@@ -1693,6 +1753,7 @@ class MainActivity : BaseActivity() {
         if (voiceRecording) knob.recordingSlot = RecordingArcPolicy.slot(selectedReminderId, reminders)
         knob.ringColor = ReminderColors.colorForSlot(slot, palette.isLight)
         val labelSlot = if (voiceRecording) knob.recordingSlot else slot
+        renderGuidance()
         val label = when {
             voiceRecording -> s(R.string.ring_recording, ReminderColors.displayNumber(labelSlot).toString())
             viewed != null -> ReminderLabels.text(viewed, lang)
@@ -1801,6 +1862,225 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    // ---------------------------------------------------------------- record guidance
+
+    private fun timerTarget(): View = when {
+        !settings.knobEnabled -> durationOff
+        settings.durationControl == "number" -> durationInput
+        settings.durationControl == "steppers" -> steppers
+        else -> knob
+    }
+
+    private fun installGuidanceAccessibility() {
+        val controls = listOf(btnMic, btnCamera, knob, steppers, durationInput, durationOff, saveButton)
+        controls.forEachIndexed { index, view ->
+            if (view.id == View.NO_ID) view.id = View.generateViewId()
+        }
+        for (view in controls) {
+            view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    val mode = settings.recordGuidance
+                    if (!RecordGuidance.active(guidance, mode)) return
+                    val step = when {
+                        host === btnMic && guidance.source == RecordGuidance.Source.VOICE -> 1
+                        host === btnCamera && guidance.source == RecordGuidance.Source.VIDEO -> 1
+                        host === timerTarget() -> 2
+                        host === saveButton -> 3
+                        else -> 0
+                    }
+                    if (step == 0) return
+                    val extra = if (RecordGuidance.showsSteps(mode)) {
+                        guidanceDescription(step)
+                    } else if (step == 2) {
+                        s(R.string.guidance_quickTimer)
+                    } else if (step == 3) {
+                        s(R.string.guidance_quickStart, formatDuration(settings.effectiveMinutes(knobMinutes), lang))
+                    } else {
+                        return
+                    }
+                    val base = info.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+                        ?: info.text?.toString()?.takeIf { it.isNotBlank() }
+                        ?: if (host === btnCamera) s(R.string.btn_camera) else ""
+                    info.contentDescription = if (base.isBlank()) extra else base + ". " + extra
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+                        R.id.guidance_cancel_action,
+                        s(R.string.guidance_cancel),
+                    ))
+                }
+
+                override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                    if (action == R.id.guidance_cancel_action && RecordGuidance.active(guidance, settings.recordGuidance)) {
+                        endGuidance()
+                        return true
+                    }
+                    return super.performAccessibilityAction(host, action, args)
+                }
+            }
+        }
+    }
+
+    private fun guidanceDescription(step: Int): String {
+        val base = when (step) {
+            1 -> s(R.string.guidance_step1)
+            2 -> s(R.string.guidance_step2)
+            else -> s(R.string.guidance_step3)
+        }
+        return if (RecordGuidance.completed(guidance, step)) base + " (" + s(R.string.guidance_completed) + ")" else base
+    }
+
+    private fun finishRecordingGuidance(source: RecordGuidance.Source) {
+        guidance = RecordGuidance.recorded(settings.recordGuidance, source)
+        if (guidance.phase != RecordGuidance.Phase.IDLE && selectedReminderId != null) {
+            selectedReminderId = null
+            renderReminders()
+            updateDurationUi()
+        }
+        renderGuidance()
+        if (guidance.focusTimer) scheduleGuidanceFocus()
+    }
+
+    private fun guidanceTimeChosen() {
+        val next = RecordGuidance.timeChosen(guidance)
+        if (next != guidance) {
+            guidance = next
+            renderGuidance()
+        }
+    }
+
+    private fun endGuidance() {
+        guidance = RecordGuidance.end()
+        renderGuidance()
+    }
+
+    private fun scheduleGuidanceFocus() {
+        if (!::scroll.isInitialized) return
+        scroll.postDelayed({
+            if (isFinishing || isDestroyed || !hasWindowFocus()) return@postDelayed
+            val mode = settings.recordGuidance
+            if (!guidance.focusTimer || !RecordGuidance.active(guidance, mode) || !RecordGuidance.quickStart(mode)) return@postDelayed
+            val timer = timerTarget()
+            if (!timer.isShown) return@postDelayed
+
+            // Bring the timer and, where possible, the Start button into view.
+            val content = scroll.getChildAt(0)
+            val base = IntArray(2)
+            content.getLocationInWindow(base)
+            fun topOf(v: View): Int {
+                val loc = IntArray(2)
+                v.getLocationInWindow(loc)
+                return loc[1] - base[1]
+            }
+            val insets = scroll.rootWindowInsets
+            @Suppress("DEPRECATION")
+            val topInset = insets?.systemWindowInsetTop ?: 0
+            @Suppress("DEPRECATION")
+            val bottomInset = insets?.systemWindowInsetBottom ?: 0
+            val timerTop = topOf(timer)
+            val saveBottom = topOf(saveButton) + saveButton.height
+            val visibleTop = scroll.scrollY + topInset
+            val visibleBottom = scroll.scrollY + scroll.height - bottomInset
+            if (timerTop < visibleTop || saveBottom > visibleBottom) {
+                val available = (scroll.height - topInset - bottomInset).coerceAtLeast(0)
+                val target = if (saveBottom - timerTop + dp(16f) <= available) {
+                    saveBottom + dp(8f) - (scroll.height - bottomInset)
+                } else {
+                    // Keep Start reachable for one tap, without losing the timer entirely.
+                    maxOf(timerTop - topInset, saveBottom + dp(8f) - (scroll.height - bottomInset))
+                }
+                val y = target.coerceIn(0, maxOf(0, content.height - scroll.height))
+                if (settings.reduceMotion || RingMotion.animatorScale(this) == 0f) scroll.scrollTo(0, y)
+                else scroll.smoothScrollTo(0, y)
+            }
+            guidance = RecordGuidance.focusHandled(guidance)
+            val accessibility = getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            if (accessibility.isEnabled) {
+                timer.post {
+                    timer.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+                }
+            } else if (timer !== durationInput) {
+                // Avoid focusing the number field, which would open the keyboard.
+                timer.isFocusableInTouchMode = false
+                timer.requestFocus()
+            }
+            renderGuidance()
+        }, 250L)
+    }
+
+    private fun renderGuidance() {
+        if (!::guidanceOverlay.isInitialized || !::saveButton.isInitialized || !::knob.isInitialized) return
+        val mode = settings.recordGuidance
+        val active = RecordGuidance.active(guidance, mode) && !voiceRecording
+        val slot = ReminderColors.nextSlot(reminders)
+        val color = ReminderColors.colorForSlot(slot, palette.isLight)
+        val timer = timerTarget()
+        val key = listOf(guidance.phase, guidance.source, mode, active, color, settings.durationControl, settings.knobEnabled, knobMinutes).joinToString("|")
+        if (key == guidanceRenderKey) return
+        guidanceRenderKey = key
+
+        guidanceHighlights.forEach { it.foreground = null }
+        guidanceHighlights.clear()
+
+        val recorded: View = if (guidance.source == RecordGuidance.Source.VIDEO) btnCamera else btnMic
+        guidanceOverlay.targets = listOf(recorded, timer, saveButton)
+        for (i in 0..2) {
+            val badge = guidanceOverlay.badges[i]
+            val show = active && RecordGuidance.showsSteps(mode)
+            badge.visibility = if (show) View.VISIBLE else View.GONE
+            if (!show) continue
+            val step = i + 1
+            val completed = RecordGuidance.completed(guidance, step)
+            val current = RecordGuidance.current(guidance, step)
+            val label = when (step) {
+                1 -> s(R.string.guidance_short1)
+                2 -> s(R.string.guidance_short2)
+                else -> s(R.string.guidance_short3)
+            }
+            val symbol = if (completed) "✓" else step.toString()
+            // Step 2 shows its short label; the buttons themselves already name the other steps.
+            badge.text = if (step == 2) symbol + "  " + label else symbol
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (step == 2) 14f else 15f)
+            badge.typeface = Ui.typeface(true, settings.clearFont)
+            badge.setTextColor(
+                if (current) {
+                    if (palette.isLight) ReminderColors.lightChipInk(color) else palette.bg
+                } else if (completed) palette.ink else palette.inkSoft,
+            )
+            val size = dp(30f)
+            badge.minimumWidth = size
+            badge.minimumHeight = size
+            badge.setPadding(if (step == 2) dp(10f) else 0, 0, if (step == 2) dp(10f) else 0, 0)
+            badge.background = Ui.solid(
+                this,
+                if (current) color else palette.bg2,
+                100f,
+                if (current) 2f else 1.5f,
+                if (current || completed) color else palette.line,
+            )
+            badge.contentDescription = guidanceDescription(step)
+            badge.clearAnimation()
+        }
+
+        saveButton.text = "✓  " + s(R.string.btn_save)
+        if (active) {
+            if (RecordGuidance.highlightTimer(guidance, mode)) {
+                timer.foreground = Ui.solid(this, Color.TRANSPARENT, 24f, 3f, color)
+                guidanceHighlights.add(timer)
+            }
+            if (RecordGuidance.highlightStart(guidance, mode)) {
+                saveButton.foreground = Ui.solid(this, Color.TRANSPARENT, 100f, 4f, if (palette.isLight) palette.ink else color)
+                guidanceHighlights.add(saveButton)
+            }
+        }
+        guidanceOverlay.requestLayout()
+        guidanceOverlay.invalidate()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && guidance.focusTimer) scheduleGuidanceFocus()
+    }
+
     // ---------------------------------------------------------------- composer save
 
     private fun saveReminder() {
@@ -1884,6 +2164,7 @@ class MainActivity : BaseActivity() {
         pendingAudio = false
         pendingAudioSeconds = 0
         inputSource = "manual"
+        endGuidance()
         renderVideoChip()
         renderAudioChip()
         val msg = s(R.string.composer_savedToast, reminder.task)

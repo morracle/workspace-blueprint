@@ -166,6 +166,7 @@ class KnobView(context: Context) : View(context) {
 
     /** Called when the user turns the knob (touch, keys, accessibility) while [viewing]. */
     var onTurnWhileViewing: (() -> Unit)? = null
+    var onTimerTapped: (() -> Unit)? = null
 
     var voiceActive: Boolean = false
         set(value) {
@@ -502,6 +503,7 @@ class KnobView(context: Context) : View(context) {
 
     override fun performClick(): Boolean {
         super.performClick()
+        if (!viewing) onTimerTapped?.invoke()
         return true
     }
 
