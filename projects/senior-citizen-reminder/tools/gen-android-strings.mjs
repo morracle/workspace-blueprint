@@ -52,14 +52,21 @@ const outAr = path.join(root, 'android', 'app', 'src', 'main', 'res', 'values', 
 const outEn = path.join(root, 'android', 'app', 'src', 'main', 'res', 'values-en', 'strings.xml');
 fs.mkdirSync(path.dirname(outAr), { recursive: true });
 fs.mkdirSync(path.dirname(outEn), { recursive: true });
-fs.writeFileSync(outAr, build('ar'));
-fs.writeFileSync(outEn, build('en'));
+// Only rewrite a file whose content changed, so an unchanged dictionary does not
+// bump timestamps and force Gradle to reprocess resources and repackage the APK.
+function writeIfChanged(file, content) {
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === content) return false;
+  fs.writeFileSync(file, content);
+  return true;
+}
+const wroteAr = writeIfChanged(outAr, build('ar'));
+const wroteEn = writeIfChanged(outEn, build('en'));
 
 const count = Object.keys(i18n.STRINGS.ar).length;
 const missingInEn = Object.keys(i18n.STRINGS.ar).filter((k) => !(k in i18n.STRINGS.en));
 const missingInAr = Object.keys(i18n.STRINGS.en).filter((k) => !(k in i18n.STRINGS.ar));
-console.log(`wrote ${count} Arabic strings -> ${path.relative(root, outAr)}`);
-console.log(`wrote ${Object.keys(i18n.STRINGS.en).length} English strings -> ${path.relative(root, outEn)}`);
+console.log(`${wroteAr ? 'wrote' : 'unchanged, kept'} ${count} Arabic strings -> ${path.relative(root, outAr)}`);
+console.log(`${wroteEn ? 'wrote' : 'unchanged, kept'} ${Object.keys(i18n.STRINGS.en).length} English strings -> ${path.relative(root, outEn)}`);
 if (missingInAr.length || missingInEn.length) {
   console.error('key mismatch', { missingInAr, missingInEn });
   process.exit(1);

@@ -39,13 +39,21 @@ the user profile (nothing machine-wide, no administrator prompt):
   runs `testDebugUnitTest` + `assembleDebug` in one Gradle invocation and reports the APK.
   Use `-SkipTests` or `-Lint` (`lintDebug`).
 
+## Build speed (2027-01-02)
+
+- The gate first regenerates `strings.xml` from `prototype/src/i18n.js`; the generator now leaves the files untouched when nothing changed, so Gradle does not redo resources.
+- Gradle keeps its daemon warm between runs (`verify.ps1` no longer passes `--no-daemon`) and uses the build cache, parallel execution and the configuration cache (`android/gradle.properties`).
+- Full gate (default, all unit tests): `powershell -ExecutionPolicy Bypass -File tools\verify.ps1`. Use it before every commit.
+- Fast gate for inner-loop builds: add `-Fast`. It builds the debug APK only and skips the unit tests (and lint).
+- The Wi-Fi portal reads the APK size and modified time on every request, so it no longer needs a restart after a rebuild.
+
 ## Phone test build & Wi-Fi portal
 
 - `tools/prepare-phone-apk.ps1` (workspace root `tools/`) copies the latest tested debug APK to
   `C:\Users\Morad\Downloads\Nseet-0.1.0-debug.apk`, prints its SHA-256 and runs `aapt2` badging + `apksigner verify`.
 - `node tools/apk-portal.mjs 8790` (workspace root) serves a phone-friendly download page at
-  `http://<LAN-IP>:8790/` and the APK at `/Nseet.apk`. It snapshots the APK path and size at
-  startup, so **restart it after every rebuild** (stop the listener on port 8790 first).
+  `http://<LAN-IP>:8790/` and the APK at `/Nseet.apk`. Since 2027-01-02 it reads the APK size and modified time on every request,
+  so a rebuild shows up without a restart.
 - App UX notes: mic is hold-to-record (`MediaRecorder` → `filesDir/audios/<id>.m4a`,
   `Reminder.hasAudio/audioSeconds`; no transcription); untitled reminders get `task.autoNumber`
   from `Store.nextTaskNumber()`; `KnobView` draws a countdown ring driven by
