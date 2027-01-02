@@ -111,6 +111,12 @@
     <string name="settings_highContrastHint">ألوان أقوى وخلفيات صلبة.</string>
     <string name="settings_knobEnabled">التحكم بالمدة</string>
     <string name="settings_knobEnabledHint">يتيح لك تحديد كم ستستغرق المهمة.</string>
+    <string name="settings_knobSound">صوت المقبض</string>
+    <string name="settings_knobSound_glassy">زجاجي</string>
+    <string name="settings_knobSound_off">إيقاف</string>
+    <string name="settings_knobSound_soft">ناعم</string>
+    <string name="settings_knobSound_woody">خشبي</string>
+    <string name="settings_knobSoundHint">الطرقات الصغيرة التي تسمعها وتحس بها مع كل خطوة عند ضبط الوقت.</string>
     <string name="settings_language">اللغة</string>
     <string name="settings_language_ar">العربية</string>
     <string name="settings_language_en">English</string>

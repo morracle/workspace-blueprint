@@ -111,6 +111,12 @@
     <string name="settings_highContrastHint">Stronger colours, solid backgrounds.</string>
     <string name="settings_knobEnabled">Duration control</string>
     <string name="settings_knobEnabledHint">Lets you set how long the task takes.</string>
+    <string name="settings_knobSound">Knob sound</string>
+    <string name="settings_knobSound_glassy">Glassy</string>
+    <string name="settings_knobSound_off">Off</string>
+    <string name="settings_knobSound_soft">Soft</string>
+    <string name="settings_knobSound_woody">Woody</string>
+    <string name="settings_knobSoundHint">The little knock you hear and feel for each step when you set the time.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_ar">العربية</string>
     <string name="settings_language_en">English</string>

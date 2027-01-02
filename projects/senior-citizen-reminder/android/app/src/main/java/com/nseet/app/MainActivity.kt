@@ -65,6 +65,7 @@ class MainActivity : BaseActivity() {
     private lateinit var durationControls: LinearLayout
     private lateinit var knobWrap: LinearLayout
     private lateinit var knob: KnobView
+    private var knobSound: KnobSound? = null
     private lateinit var steppers: LinearLayout
     private lateinit var btnLess: TextView
     private lateinit var btnMore: TextView
@@ -154,6 +155,12 @@ class MainActivity : BaseActivity() {
         knobMinutes = clampMinutes(settings.defaultDuration)
         reminders = store.loadReminders()
         appliedSettings = settings
+        knobSound = try {
+            KnobSound(this)
+        } catch (e: Exception) {
+            AppLog.w("NseetKnob", "knob sounds unavailable", e)
+            null
+        }
         buildUi()
 
         if (savedInstanceState != null) {
@@ -220,6 +227,8 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        knobSound?.release()
+        knobSound = null
         tickHandler.removeCallbacksAndMessages(null)
         stopVoiceMeter()
         try {
@@ -390,7 +399,11 @@ class MainActivity : BaseActivity() {
             setPadding(dp(10f), dp(14f), dp(10f), dp(14f))
             background = Ui.pressable(
                 this@MainActivity,
-                Ui.gradient(this@MainActivity, withAlpha(palette.peri, 0.42f), withAlpha(palette.peri, 0.22f), 22f, 2f, palette.peri),
+                GlassBlockDrawable(
+                palette, density, 22f,
+                blend(palette.glassTop, palette.peri, 0.30f), blend(palette.glassBottom, palette.peri, 0.16f),
+                palette.peri, strokeDp = 2f, headerBand = false,
+            ),
                 withAlpha(palette.peri, 0.28f),
             )
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6f) }
@@ -519,6 +532,7 @@ class MainActivity : BaseActivity() {
                 knobMinutes = m
                 updateDurationUi()
             }
+            onDetent = { m, _, atEnd -> knobSound?.detent(settings, m, atEnd) }
         }
         knobWrap.addView(knob)
 
@@ -532,6 +546,9 @@ class MainActivity : BaseActivity() {
         btnMore = stepButton("+  " + s(R.string.composer_increase)) {
             setKnobMinutes(knobMinutes + STEP_MINUTES)
         }
+        // Steppers tick like the knob, so they skip the app-wide soft tap click.
+        btnLess.tag = TapSound.SKIP_TAG
+        btnMore.tag = TapSound.SKIP_TAG
         steppers.addView(btnLess, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6f) })
         steppers.addView(btnMore, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6f) })
         knobWrap.addView(steppers)
@@ -592,6 +609,8 @@ class MainActivity : BaseActivity() {
         card.addView(durationOff)
 
         val save = hugeButton("✓  " + s(R.string.btn_save), Btn.GOLD) { saveReminder() }
+        // Start reminder plays the two-knock confirm instead of the soft tap click.
+        save.tag = TapSound.SKIP_TAG
         card.addView(save, lp(top = 20f))
 
         // ---- lists
@@ -601,7 +620,7 @@ class MainActivity : BaseActivity() {
         })
         activeEmpty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.gradient(this@MainActivity, palette.glassTop, palette.glassBottom, 22f, 1.5f, palette.glassBorderSoft)
+            background = glassCard(22f, palette.glassBorderSoft, strokeDp = 1.5f)
             setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
         }
         activeEmpty.addView(tv(s(R.string.list_empty), 1.02f, true, palette.ink, Gravity.START))
@@ -617,7 +636,7 @@ class MainActivity : BaseActivity() {
 
         })
         historyEmpty = tv(s(R.string.list_noHistory), 1.0f, false, palette.inkSoft, Gravity.START).apply {
-            background = Ui.gradient(this@MainActivity, palette.glassTop, palette.glassBottom, 22f, 1.5f, palette.glassBorderSoft)
+            background = glassCard(22f, palette.glassBorderSoft, strokeDp = 1.5f)
             setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
         }
         col.addView(historyEmpty)
@@ -632,7 +651,7 @@ class MainActivity : BaseActivity() {
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 0.98f)
         v.background = Ui.pressable(
             this,
-            Ui.gradient(this, palette.well, palette.well, 100f, 2f, palette.glassBorderSoft),
+            WellDrawable(palette, density, 100f),
             palette.accentSoft,
         )
         v.setTextColor(palette.ink)
@@ -666,9 +685,14 @@ class MainActivity : BaseActivity() {
     // ---------------------------------------------------------------- duration & knob
 
     private fun setKnobMinutes(minutes: Int) {
+        val before = knobMinutes
         knobMinutes = clampMinutes(minutes)
         knob.minutes = knobMinutes
         updateDurationUi()
+        // Stepper buttons tick like the knob.
+        if (knobMinutes != before) {
+            knobSound?.detent(settings, knobMinutes, knobMinutes == MIN_MINUTES || knobMinutes == MAX_MINUTES)
+        }
     }
 
     private fun normalizeNumberInput() {
@@ -758,7 +782,15 @@ class MainActivity : BaseActivity() {
         val ink = if (recording) palette.goldInk else palette.accentInk
         btnMic.background = Ui.pressable(
             this,
-            Ui.solid(this, fill, 22f, 2f, fill),
+            keyOrFlat(
+                KeyDrawable(
+                    palette, density, 22f,
+                    lighten(fill, 0.10f), fill,
+                    if (recording) palette.lipGold else palette.lipMint,
+                    fill,
+                ),
+                Ui.solid(this, fill, 22f, 2f, fill),
+            ),
             withAlpha(ink, 0.22f),
         )
         micLabel.setTextColor(ink)
@@ -931,9 +963,9 @@ class MainActivity : BaseActivity() {
 
     /** Beep + short vibration (used for voice start/stop and camera start).
      * With feedbackMode "chime_only" only the beep is played (sound only). */
-    private fun hapticOneShot() {
-        AppLog.i("NseetFB", "hapticOneShot mode=${settings.feedbackMode}")
-        beep()
+    private fun hapticOneShot(sound: Boolean = true) {
+        AppLog.i("NseetFB", "hapticOneShot mode=${settings.feedbackMode} sound=" + sound)
+        if (sound) beep()
         if (settings.feedbackMode != "chime_only") {
             try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)) } catch (e: Exception) { AppLog.w("NseetFB", "action vibration failed", e) }
         }
@@ -1024,8 +1056,8 @@ class MainActivity : BaseActivity() {
     private fun openCamera() {
         if (!settings.videoEnabled) return
         stopSpeaking()
-        // Haptic feedback when camera video starts
-        hapticOneShot()
+        // Camera button press: vibration only; the soft click (TapSound) is the tap sound.
+        hapticOneShot(sound = false)
         val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
             putExtra(MediaStore.EXTRA_DURATION_LIMIT, MAX_VIDEO_SECONDS)
             putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0)
@@ -1145,7 +1177,7 @@ class MainActivity : BaseActivity() {
         typeface = Ui.typeface(true, settings.clearFont)
         setTextColor(palette.inkSoft)
         includeFontPadding = false
-        background = Ui.solid(this@MainActivity, palette.well, 100f, 1.5f, palette.glassBorderSoft)
+        background = WellDrawable(palette, density, 100f)
         setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
         layoutParams = ViewGroup.MarginLayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1158,7 +1190,7 @@ class MainActivity : BaseActivity() {
         val border = if (due) palette.danger else palette.glassBorder
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.gradient(this@MainActivity, palette.glassTop, palette.glassBottom, 22f, 2f, border)
+            background = glassCard(22f, border, strokeDp = 2f)
             setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
         }
 
@@ -1438,6 +1470,7 @@ class MainActivity : BaseActivity() {
         toast(msg)
         renderReminders()
         updateCountdownRing()
+        knobSound?.confirm(settings)
     }
 
     // ---------------------------------------------------------------- welcome & navigation

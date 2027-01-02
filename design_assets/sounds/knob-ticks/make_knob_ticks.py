@@ -89,49 +89,59 @@ def write_wav(path, y):
         w.writeframes(pcm.tobytes())
 
 
+
+
 def build():
     rng = np.random.default_rng(20270101)
     out = {}
 
-    # 1. Woody tick (recommended default): hollow wooden knock, body ~420 Hz.
+    # Decay constants chosen so the amplitude falls 20 dB in the target time:
+    # tau = t20 / ln(10).  5 ms -> 2.17 ms, 16 ms -> 6.95 ms, 18 ms -> 7.82 ms.
+
+    # 1. Woody tick (default): dry, tight, warm wooden knock like a marimba /
+    #    woodblock struck with a soft mallet. Fundamental ~660 Hz, slight
+    #    inharmonic partial near 3x, soft mallet attack, ~5 ms 20 dB decay.
     out["tick_woody"] = finish(knock(
-        45,
-        modes=[(420, 1.00, 11), (1130, 0.45, 6), (2380, 0.18, 3)],
-        noise=(0.35, 900, 4500, 1.6),
-        rng=rng,
-    ), -6.0)
-
-    # 2. Soft tick: lower, rounder, almost no contact noise. For quiet rooms / sensitive ears.
-    out["tick_soft"] = finish(knock(
-        50,
-        modes=[(310, 1.00, 14), (760, 0.28, 7)],
-        noise=(0.12, 400, 2200, 2.0),
-        rng=rng,
-        attack_ms=1.5,
-    ), -8.0)
-
-    # 3. Glassy tick: brighter "tink" of glass, higher modes, very short.
-    out["tick_glassy"] = finish(knock(
-        40,
-        modes=[(1850, 0.55, 9), (3120, 1.00, 12), (5270, 0.35, 5), (7460, 0.12, 3)],
-        noise=(0.25, 2500, 9000, 1.0),
-        rng=rng,
-        attack_ms=0.4,
-    ), -8.0)
-
-    # 4. Detent-end thunk: heavier, lower knock when the knob reaches 5 or 120 min.
-    out["detent_end_thunk"] = finish(knock(
-        90,
-        modes=[(165, 1.00, 26), (395, 0.50, 16), (880, 0.20, 8)],
-        noise=(0.30, 300, 2500, 2.5),
+        32,
+        modes=[(660, 1.00, 2.17), (1900, 0.32, 1.3), (2640, 0.12, 0.9)],
+        noise=(0.18, 700, 3200, 0.9),
         rng=rng,
         attack_ms=1.0,
-    ), -5.0)
+    ), -6.0)
 
-    # 5. Set-confirm two-knock: "knock... knock", second knock a little higher and softer.
-    k1 = knock(55, [(400, 1.00, 13), (1080, 0.42, 7), (2300, 0.16, 3)], (0.32, 900, 4500, 1.6), rng)
-    k2 = knock(60, [(445, 1.00, 14), (1200, 0.42, 7), (2500, 0.16, 3)], (0.30, 900, 4500, 1.6), rng)
-    out["set_confirm_two_knock"] = finish(place(190, [(0, k1, 1.0), (105, k2, 0.85)]), -5.0)
+    # 2. Soft tick: same woody body a little lower and rounder, softer attack.
+    out["tick_soft"] = finish(knock(
+        38,
+        modes=[(560, 1.00, 3.0), (1560, 0.20, 1.6)],
+        noise=(0.08, 400, 2000, 1.2),
+        rng=rng,
+        attack_ms=1.8,
+    ), -8.0)
+
+    # 3. Glassy tick: brighter, higher partials, still short.
+    out["tick_glassy"] = finish(knock(
+        34,
+        modes=[(1320, 0.70, 2.6), (3560, 1.00, 3.0), (5900, 0.30, 1.6)],
+        noise=(0.15, 2500, 8000, 0.8),
+        rng=rng,
+        attack_ms=0.5,
+    ), -8.0)
+
+    # 4. Detent-end / landing knock: lower (~586 Hz), slightly longer (~16 ms
+    #    20 dB decay), the loudest hit.
+    out["detent_end_thunk"] = finish(knock(
+        60,
+        modes=[(586, 1.00, 6.95), (1640, 0.30, 3.5), (2300, 0.10, 2.0)],
+        noise=(0.20, 500, 2800, 1.4),
+        rng=rng,
+        attack_ms=1.0,
+    ), -4.0)
+
+    # 5. Set-confirm: soft low double knock, ~150 Hz then ~350 Hz, 45 ms apart,
+    #    ~18 ms decay, quieter than the ticks.
+    k1 = knock(70, [(150, 1.00, 7.82), (420, 0.25, 4.0)], (0.10, 120, 900, 1.5), rng, attack_ms=1.5)
+    k2 = knock(70, [(350, 1.00, 7.82), (980, 0.22, 4.0)], (0.10, 250, 1600, 1.5), rng, attack_ms=1.5)
+    out["set_confirm_two_knock"] = finish(place(130, [(0, k1, 1.0), (45, k2, 0.9)]), -9.0)
     return out
 
 
@@ -143,13 +153,23 @@ def main():
         path = os.path.join(outdir, name + ".wav")
         write_wav(path, y)
         print(f"{name}.wav  {len(y) / SR * 1000:6.1f} ms  peak {20 * np.log10(np.max(np.abs(y))):5.1f} dBFS")
-    # Audition reel: each sound twice, 350 ms apart, in the order above.
-    gap = np.zeros(int(SR * 0.35))
+    # Audition reel: rising run of four woody ticks (one semitone apart), landing
+    # knock, then the other sounds, for listening comparison only.
+    gap = lambda ms: np.zeros(int(SR * ms / 1000.0))
     reel = []
-    for y in sounds.values():
-        reel += [y, gap, y, np.zeros(int(SR * 0.7))]
+    w = sounds["tick_woody"]
+    for semi in range(4):
+        rate = 2 ** (semi / 12)
+        idx = np.arange(0, len(w), rate)
+        idx = idx[idx < len(w) - 1]
+        i0 = np.floor(idx).astype(int)
+        frac = idx - i0
+        reel += [w[i0] * (1 - frac) + w[i0 + 1] * frac, gap(65 - len(w) / SR * 1000)]
+    reel += [gap(190), sounds["detent_end_thunk"], gap(700), sounds["set_confirm_two_knock"], gap(700)]
+    for name in ("tick_soft", "tick_glassy"):
+        reel += [sounds[name], gap(350), sounds[name], gap(700)]
     write_wav(os.path.join(outdir, "audition_reel.wav"), np.concatenate(reel))
-    print("audition_reel.wav  (all sounds, each played twice)")
+    print("audition_reel.wav  (rising run + landing, confirm, soft, glassy)")
 
 
 if __name__ == "__main__":

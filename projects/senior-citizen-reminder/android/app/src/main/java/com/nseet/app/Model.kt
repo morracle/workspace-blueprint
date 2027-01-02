@@ -133,6 +133,8 @@ data class Settings(
     val defaultDuration: Int = 30,
     val feedbackMode: String = "chime_vibrate",
     val voiceAnimation: String = "jelly",
+    /** Knob tick sound: woody (default), glassy, or off. A saved "soft" loads as woody. */
+    val knobSound: String = "woody",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("lang", lang)
@@ -152,6 +154,7 @@ data class Settings(
         put("defaultDuration", defaultDuration)
         put("feedbackMode", feedbackMode)
         put("voiceAnimation", voiceAnimation)
+        put("knobSound", knobSound)
     }
 
     /** Returns new settings with one key changed (or unchanged if the value is invalid). */
@@ -162,6 +165,7 @@ data class Settings(
         "durationControl" -> if (value is String && value in ENUMS["durationControl"]!!) copy(durationControl = value) else this
         "feedbackMode" -> if (value is String && value in ENUMS["feedbackMode"]!!) copy(feedbackMode = value) else this
         "voiceAnimation" -> if (value is String && value in ENUMS["voiceAnimation"]!!) copy(voiceAnimation = value) else this
+        "knobSound" -> if (value is String && value in ENUMS["knobSound"]!!) copy(knobSound = value) else this
         "defaultDuration" -> if (value is Number) copy(defaultDuration = clampMinutes(value.toInt())) else this
         "highContrast" -> if (value is Boolean) copy(highContrast = value) else this
         "clearFont" -> if (value is Boolean) copy(clearFont = value) else this
@@ -202,6 +206,7 @@ data class Settings(
             "durationControl" to listOf("rotary", "steppers", "both", "number"),
             "feedbackMode" to listOf("chime_vibrate", "spoken", "both_video", "chime_only"),
             "voiceAnimation" to listOf("jelly", "liquid", "light", "breath", "glow"),
+            "knobSound" to listOf("woody", "glassy", "off"),
         )
         val DEFAULT_DURATION_OPTIONS = listOf(15, 30, 45, 60, 90, 120)
         val TEXT_SIZE_SP = mapOf("small" to 16f, "medium" to 18f, "large" to 21f, "xlarge" to 24f)
@@ -211,7 +216,8 @@ data class Settings(
             if (raw == null) return Settings()
             var s = Settings()
             for ((key, allowed) in ENUMS) {
-                val v = raw.optString(key, "")
+                var v = raw.optString(key, "")
+                if (key == "knobSound" && v.isNotEmpty()) v = FeedbackPolicy.migrateKnobSound(v)
                 if (v in allowed) s = s.update(key, v)
             }
             for (key in listOf(

@@ -4,12 +4,13 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Bundle
 import android.util.AttributeSet
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -52,6 +53,13 @@ class KnobView(context: Context) : View(context) {
         }
     var interactive: Boolean = true
     var onMinutesChanged: ((Int) -> Unit)? = null
+
+    /**
+     * Called when the USER moves the knob by one or more detents (touch, keys,
+     * accessibility scroll). Arguments: new minutes, direction (+1/-1), atEnd.
+     * Not called when code sets [minutes]. MainActivity plays the tick here.
+     */
+    var onDetent: ((Int, Int, Boolean) -> Unit)? = null
 
     /** When true, the mint arc shows the next reminder's time winding down. */
     var countdownActive: Boolean = false
@@ -190,11 +198,42 @@ class KnobView(context: Context) : View(context) {
         )
         canvas.drawCircle(cx, cy, dialR, paint)
         paint.shader = null
+        if (p.glassFx) {
+            // Recessed dark well behind the big numeral.
+            paint.style = Paint.Style.FILL
+            paint.color = p.well
+            canvas.drawCircle(cx, cy, dialR * 0.66f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(1.5f)
+            paint.color = p.wellBorder
+            canvas.drawCircle(cx, cy, dialR * 0.66f, paint)
+        }
         if (voiceActive) drawVoiceAnimation(canvas, p, cx, cy, dialR)
+        // Glass rim: lit on top, deeper at the bottom, with a darker inner wall line.
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(3f)
-        paint.color = p.glassBorder
+        paint.strokeWidth = dp(if (p.glassFx) 3.5f else 3f)
+        if (p.glassFx) {
+            paint.shader = LinearGradient(
+                0f, cy - dialR, 0f, cy + dialR,
+                intArrayOf(p.rimLight, p.glassBorder, p.rimDeep), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+            )
+        } else {
+            paint.color = p.glassBorder
+        }
         canvas.drawCircle(cx, cy, dialR, paint)
+        paint.shader = null
+        if (p.glassFx) {
+            paint.strokeWidth = dp(1f)
+            paint.color = p.innerWall
+            canvas.drawCircle(cx, cy, dialR - dp(3f), paint)
+            // Static specular crescent on the upper-left of the dial.
+            paint.strokeWidth = dp(4f)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = if (p.isLight) withAlpha(Color.WHITE, 0.75f) else withAlpha(Color.WHITE, 0.18f)
+            val sr = dialR - dp(9f)
+            canvas.drawArc(RectF(cx - sr, cy - sr, cx + sr, cy + sr), 205f, 55f, false, paint)
+            paint.strokeCap = Paint.Cap.BUTT
+        }
 
         // Gold marker bar near the top, rotated clockwise by the pointer angle.
         canvas.save()
@@ -423,8 +462,9 @@ class KnobView(context: Context) : View(context) {
         if (hypot(dx.toDouble(), dy.toDouble()) < dp(18f)) return
         val next = minutesForAngle(pointerAngle(dx, dy))
         if (next != minutes) {
+            val direction = if (next > minutes) 1 else -1
             minutes = next
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onDetent?.invoke(next, direction, next == MIN_MINUTES || next == MAX_MINUTES)
             onMinutesChanged?.invoke(next)
             sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
         }
@@ -463,8 +503,9 @@ class KnobView(context: Context) : View(context) {
     private fun nudge(direction: Int) {
         val next = clampMinutes(minutes + direction * STEP_MINUTES)
         if (next == minutes) return
+        val dir = if (next > minutes) 1 else -1
         minutes = next
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onDetent?.invoke(next, dir, next == MIN_MINUTES || next == MAX_MINUTES)
         onMinutesChanged?.invoke(next)
         sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
     }
@@ -513,6 +554,29 @@ class KnobView(context: Context) : View(context) {
 }
 
 /** Pill toggle switch, drawn to match the glass theme (mirrors .switch in styles.css). */
+/** Downward chevron drawn at the end of a closed dropdown field. */
+class ChevronView(context: Context) : View(context) {
+    lateinit var palette: Palette
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        paint.strokeWidth = 3f * density
+        paint.color = if (::palette.isInitialized) palette.accent else Color.WHITE
+        val path = Path()
+        path.moveTo(w * 0.22f, h * 0.38f)
+        path.lineTo(w * 0.50f, h * 0.66f)
+        path.lineTo(w * 0.78f, h * 0.38f)
+        canvas.drawPath(path, paint)
+    }
+}
+
 class SwitchView(context: Context) : View(context) {
     var checked: Boolean = false
         set(value) {

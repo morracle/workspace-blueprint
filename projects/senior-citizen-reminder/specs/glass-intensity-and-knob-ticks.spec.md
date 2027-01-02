@@ -1,6 +1,6 @@
 ---
 title: "Nseet — Glass intensity and knob ticks"
-status: draft
+status: implemented
 created: 2027-01-01
 updated: 2027-01-01
 tags: [nseet, android, design, glass, sound]
@@ -8,7 +8,9 @@ tags: [nseet, android, design, glass, sound]
 
 # Spec — Glass intensity and knob ticks
 
-> Phase 1 proposal (research, spec, assets). **No app code has been changed.** Status stays `draft` until Morad approves it.
+> Implemented on branch `design/glass-intensity` (not merged into `main`) on 2027-01-01, using the defaults below until Morad decides. Status `implemented` means built and verified on that branch; it stays unmerged until Morad reviews it.
+>
+> Earlier: Phase 1 proposal (research, spec, assets). **No app code has been changed.** Status stays `draft` until Morad approves it.
 > Placed in the project folder because this is Nseet project work (project routing writes to `projects/senior-citizen-reminder/`), and the `production/specs/` stage needs an approved brief, which does not exist for this request.
 
 Background: [Really Good Scale study](../../../design_assets/really-good-scale/README.md) · [palette](../../../design_assets/really-good-scale/palette.md) · [modern glass research](../../../design_assets/research/2027-01-modern-glass-ui.md) · [knob tick sounds](../../../design_assets/sounds/knob-ticks/README.md)
@@ -116,17 +118,17 @@ Layers from back to front:
 ## 3. Knob tick integration
 
 ### Assets
-Copy from `design_assets/sounds/knob-ticks/` into `android/app/src/main/res/raw/`: `tick_woody.wav`, `tick_soft.wav`, `tick_glassy.wav`, `detent_end_thunk.wav`, `set_confirm_two_knock.wav`. Default tick: **woody**. Do not ship `audition_reel`.
+Copy from `design_assets/sounds/knob-ticks/` into `android/app/src/main/res/raw/`: the OGG copies `tick_woody.ogg`, `tick_soft.ogg`, `tick_glassy.ogg`, `detent_end_thunk.ogg`, `set_confirm_two_knock.ogg` (lowercase names). Default tick: **woody**. Do not ship `audition_reel`.
 
 ### New helper: `KnobSound` (new file, owned by the Activity)
 - `SoundPool.Builder().setMaxStreams(3).setAudioAttributes(AudioAttributes.Builder().setUsage(USAGE_ASSISTANCE_SONIFICATION).setContentType(CONTENT_TYPE_SONIFICATION).build())`.
 - Load sounds in `onCreate`, release in `onDestroy`.
 - Volume ~0.6–0.8 of SoundPool's 0..1 range; ticks are already normalised to −6/−8 dBFS.
-- `play(kind, minutes)` computes rate = `0.96f + 0.08f * (minutes - 5) / 115f`.
+- Tick pitch: one semitone (x2^(1/12)) per 5-minute step, restarting every 4 steps, like the rising run in the Really Good Scale intro. `FeedbackPolicy.knobTickRate(minutes)`. (Phase 1 proposed 0.96 to 1.04; replaced after the intro recording was analysed.)
 
 ### KnobView changes
 - Add `var onDetent: ((minutes: Int, direction: Int, atEnd: Boolean) -> Unit)? = null`. Call it wherever the value changes by user action: `updateFromTouch`, `nudge`. Do not call it when code sets `minutes` (countdown updates, restore).
-- Add `isHapticFeedbackEnabled` handling: only call `performHapticFeedback(CLOCK_TICK)` when the Activity says haptics are allowed (new `var hapticsEnabled: Boolean`), because today it always fires.
+- Haptics moved out of `KnobView`: the old `performHapticFeedback(CLOCK_TICK)` calls are removed and `KnobSound` plays a gated haptic (12 ms, 30 ms at an end) instead.
 - `atEnd` = new value is `MIN_MINUTES` or `MAX_MINUTES`.
 
 ### MainActivity wiring
@@ -137,6 +139,17 @@ Copy from `design_assets/sounds/knob-ticks/` into `android/app/src/main/res/raw/
 - Steppers (− / +): also call the tick so buttons and knob feel the same.
 - On Start reminder: play `set_confirm_two_knock` if sound is allowed (instead of, or in addition to, the current start feedback — decide with Morad).
 - Optional setting: "Knob sound" choice woody / soft / glassy / off. Only if Morad wants it; otherwise woody fixed.
+
+## Implementation notes (branch `design/glass-intensity`, 2027-01-01)
+
+- Glass: `GlassBlockDrawable` (header band, lit rim gradient, inner wall line, bottom lip, static top specular sheen), `KeyDrawable` (chunky key with darker lip, face moves down 3 dp when pressed) and `WellDrawable` (recessed well) in `Theme.kt`, all gradient-based. Used by cards, dialogs, glass buttons, primary/gold buttons, inputs, meta pills, steppers, the mic and camera buttons. `KnobView` gets a recessed well behind the numeral, a gradient rim, an inner wall circle and a static specular crescent. High contrast sets `glassFx = false` and draws flat fills with plain borders, as before.
+- Palette: sampled reference tokens applied in dark mode. After the first screenshots the dark header band was darkened (`#284445` / `#203E3F`) and dark `inkSoft` lightened (`#D4DFDC`), because the subtitle on the new header band measured 5.7:1. It now measures 8.2:1.
+- Soft background glows kept; no grid.
+- Sounds: revision 2 of `design_assets/sounds/knob-ticks/`, matched to Morad's recording of the Really Good Scale intro ([analysis](../../../design_assets/really-good-scale/intro-sound-analysis.md)). Default woody tick ~660 Hz, ~5 ms decay; landing knock ~586 Hz at the ends; soft low double knock (~150 then ~350 Hz, 45 ms apart) on Start reminder.
+- Knob sound setting added: Settings -> Reminder feedback -> Knob sound (Woody / Soft / Glassy / Off), strings from `prototype/src/i18n.js` through `node tools/gen-android-strings.mjs`.
+- Gating: `FeedbackPolicy.forKnobTick(mode, vibrateOnTap, knobSound, ringerNormal)`; rate limit `TickRateLimiter(40 ms)`, end knock always plays. 12 unit tests in `KnobTickPolicyTest`.
+- Not done: optional blur/AGSL extras, API 26 emulator check, the optional one-time specular sweep from the intro.
+- Screenshots: `design_assets/nseet-glass-v2/`.
 
 ## 4. Accessibility guardrails
 
@@ -153,7 +166,7 @@ Copy from `design_assets/sounds/knob-ticks/` into `android/app/src/main/res/raw/
 ### Unit tests (`gradle -p android testDebugUnitTest`)
 - `FeedbackPolicy.forKnobTick` matrix: each feedback mode × `vibrateOnTap` × ringer normal/silent/vibrate × knob sound on/off.
 - Rate limiter: sequence of detent times → expected plays (≤ 1 per 40 ms, end thunk always).
-- Pitch mapping: 5 → 0.96, 120 → 1.04, monotonic.
+- Pitch mapping: one semitone up per step, restarting every 4 steps, always within 1.0 to 1.19.
 - Palette: contrast ratios of the pairs listed in section 1 computed in a JVM test (≥ 7:1).
 - Existing 18 unit tests still pass; `verify.ps1` green.
 
@@ -177,17 +190,27 @@ Copy from `design_assets/sounds/knob-ticks/` into `android/app/src/main/res/raw/
 
 ## Acceptance criteria
 
-- [ ] Dark mode cards show a lit mint rim, inner wall line and recessed well; primary buttons show a bottom lip.
+- [x] Dark mode cards show a lit mint rim, inner wall line and recessed well; primary buttons show a bottom lip.
 - [ ] Look is the same on API 26 and API 35.
-- [ ] High contrast unchanged.
-- [ ] Contrast pairs ≥ 7:1.
-- [ ] Knob ticks on each detent with haptic, rate-limited, pitched by value, thunk at ends, following feedback settings and ringer mode.
-- [ ] Sounds are the original files from `design_assets/sounds/knob-ticks/`.
-- [ ] Unit tests and `verify.ps1` pass; screenshots reviewed by Morad.
+- [x] High contrast unchanged.
+- [x] Contrast pairs ≥ 7:1 (measured on emulator screenshots: dark subtitle 8.2:1, light 7.6:1, high contrast 17.7:1).
+- [x] Knob ticks on each detent with haptic, rate-limited, pitched by value, thunk at ends, following feedback settings and ringer mode.
+- [x] Sounds are the original files from `design_assets/sounds/knob-ticks/`.
+- [x] Unit tests and `verify.ps1` pass (38/38). [ ] Screenshots reviewed by Morad.
 
 ## Open questions for Morad
+
+Defaults used on the branch until Morad decides: woody tick, Start reminder plays the two-knock confirm, soft glows kept (no grid), Knob sound setting added.
 
 1. Which tick does he prefer: woody, soft or glassy? (`audition_reel.wav` plays all of them.)
 2. Should Start reminder play the two-knock confirm?
 3. Add the faint background grid, or keep Nseet's soft glows?
 4. Add a "Knob sound" setting, or keep one fixed tick?
+
+## Decisions by Morad (2027-01-02)
+
+- **Glass look: approved.** The background stays as shown in the review pictures (soft glows kept, no grid).
+- **Knob sound: Woody and Glassy** (plus Off). Woody stays the default. **Soft is removed from the knob choices**; a saved "Soft" value loads as Woody.
+- **Soft is the app-wide tap sound.** The soft click replaces the Android system click on every button press, menu/navigation item, toggle, list item, dropdown and key. The system click is switched off on every view of each activity and dialog window. One central hook (TapSound.kt, a window callback) plays it, so no sound code is copied onto buttons. It uses the knob gating (feedback mode chime channel, ringer normal) and a 60 ms rate limit. The knob and its steppers keep their own ticks and do not play the soft click; Start reminder keeps the two-knock instead of the soft click. There is no separate tap-sound setting, so the existing feedback settings apply.
+- **Settings dropdowns (added by Morad on 2027-01-02):** every multi-choice setting is a dropdown instead of a row of option buttons, to save space. The closed field shows the current value and opens a glass list dialog with large rows (64 dp+, 76 dp with Bigger buttons); the current option is marked with a mint ring and a check. On/off settings stay switches. The soft click plays when a dropdown opens and when an item is picked. Screenshots: design_assets/nseet-glass-v2/v3before-settings-dark-{en,ar}.png, v3after-settings-dark-{en,ar}.png, v3after-settings-dropdown-open-dark-en.png.
+- Still open: keep the Start two-knock (kept as built), keep the Knob sound setting (kept), merge into main (not merged).

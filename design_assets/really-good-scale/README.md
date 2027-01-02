@@ -51,6 +51,8 @@ The launch video shows the app opening: a black screen with a small dotted spinn
 
 ## Intro sound ("those little knocks") — what could and could not be confirmed
 
+> **Update 2027-01-01:** Morad sent a screen recording of the intro with sound on. The intro knocks are now **confirmed**: four quick rising dry woody ticks (~665-776 Hz, ~65 ms apart, ~5 ms decay), a landing knock, a soft low thump and a soft low double knock. Measurements: [intro-sound-analysis.md](intro-sound-analysis.md). The Phase 1 notes below are kept for history.
+
 - **Confirmed:** the app has in-app sounds (Silent mode release note; developer's post about the studio-made sounds). The launch video shows the splash sequence described above.
 - **Not confirmed:** the sound of the intro knocks. The only public video found that shows the Scale splash (the launch video on X/YouTube) has continuous voice-over and music under it. Onset and percussive-separation analysis of the splash window (about 8–10 s) could not separate app sounds from speech consonants. No isolated recording of the intro was found on the App Store, Google Play, X or YouTube.
 - So the tick sounds made for Nseet are **original** soft wooden knocks designed from Morad's description ("little knocks"), not copies or measurements of the app's audio. If Morad can record the intro on his phone (screen recording with sound, phone not on silent), the rhythm and timbre can be checked and the variants tuned.
