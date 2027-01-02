@@ -132,7 +132,7 @@ data class Settings(
     val durationControl: String = "rotary",
     val defaultDuration: Int = 30,
     val feedbackMode: String = "chime_vibrate",
-    val voiceAnimation: String = "jelly",
+    val voiceAnimation: String = RecordingAnimation.DEFAULT,
     /** Knob tick sound: woody (default), glassy, or off. A saved "soft" loads as woody. */
     val knobSound: String = "woody",
     /** Caregiver alert (off by default): flag a fired reminder that is not acknowledged (delivery method coming later; nothing is sent yet). */
@@ -231,7 +231,7 @@ data class Settings(
             "textSize" to listOf("small", "medium", "large", "xlarge"),
             "durationControl" to listOf("rotary", "steppers", "both", "number"),
             "feedbackMode" to listOf("chime_vibrate", "spoken", "both_video", "chime_only"),
-            "voiceAnimation" to listOf("jelly", "liquid", "light", "breath", "glow"),
+            "voiceAnimation" to RecordingAnimation.OPTIONS,
             "knobSound" to listOf("woody", "glassy", "off"),
         )
         val DEFAULT_DURATION_OPTIONS = listOf(15, 30, 45, 60, 90, 120)

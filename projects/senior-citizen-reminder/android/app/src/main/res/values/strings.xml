@@ -204,12 +204,10 @@
     <string name="settings_vibrateOnTapHint">اهتزاز خفيف يؤكد ضغطتك.</string>
     <string name="settings_videoEnabled">تسجيل الفيديو</string>
     <string name="settings_videoEnabledHint">يعرض زر الكاميرا «سجّل فيديو».</string>
-    <string name="settings_voiceAnimation">حركة التسجيل الصوتي</string>
-    <string name="settings_voiceAnimation_breath">هلام يتنفس</string>
-    <string name="settings_voiceAnimation_glow">توهج هادئ للحافة</string>
-    <string name="settings_voiceAnimation_jelly">لمعان هلامي</string>
-    <string name="settings_voiceAnimation_light">ضوء تحت الماء</string>
-    <string name="settings_voiceAnimation_liquid">سائل يمتلئ</string>
+    <string name="settings_voiceAnimation">حركة التسجيل</string>
+    <string name="settings_voiceAnimation_breathingGlow">حلقة توهج هادئة</string>
+    <string name="settings_voiceAnimation_elapsedArc">قوس الوقت المنقضي</string>
+    <string name="settings_voiceAnimation_innerWaveform">موجة صوتية داخلية</string>
     <string name="settings_voiceAnimationHint">تظهر على قرص الوقت أثناء الضغط المطوّل على تسجيل الصوت.</string>
     <string name="settings_voiceEnabled">الإدخال الصوتي</string>
     <string name="settings_voiceEnabledHint">يعرض زر الميكروفون «تحدّث بالمهمة».</string>

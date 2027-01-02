@@ -130,7 +130,7 @@ class VoiceParserTest {
         assertEquals("dark", defaults.mode)
         assertEquals("rotary", defaults.durationControl)
         assertEquals("chime_vibrate", defaults.feedbackMode)
-        assertEquals("jelly", defaults.voiceAnimation)
+        assertEquals(RecordingAnimation.ARC, defaults.voiceAnimation)
         assertEquals(30, defaults.defaultDuration)
 
         val s = defaults.update("lang", "en").update("mode", "light").update("textSize", "xlarge")

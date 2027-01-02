@@ -100,6 +100,7 @@ class MainActivity : BaseActivity() {
     private var voiceRecordingTouch = false
     private var audioStartAt = 0L
     private var meterLevel = 0f
+    private var meterSampleAt = 0L
     private val meterHandler = Handler(Looper.getMainLooper())
     private val meterRunnable = object : Runnable {
         override fun run() {
@@ -112,22 +113,26 @@ class MainActivity : BaseActivity() {
                 meterLevel = 0f
                 return
             }
-            val raw = try {
-                rec.maxAmplitude
-            } catch (_: Exception) {
-                0
-            }
-            val norm = (raw / 12_000f).coerceIn(0f, 1f)
-            meterLevel = if (norm > meterLevel) {
-                meterLevel + (norm - meterLevel) * 0.55f
-            } else {
-                meterLevel + (norm - meterLevel) * 0.18f
-            }
             knob.reduceMotion = settings.reduceMotion
-            knob.voiceAnimation = settings.voiceAnimation
-            knob.voiceActive = true
-            knob.voiceLevel = meterLevel
-            meterHandler.postDelayed(this, 50L)
+            knob.animatorScale = RingMotion.animatorScale(this@MainActivity)
+            // Follow the current selection and free slots (for example if a reminder ends mid-recording).
+            knob.recordingSlot = RecordingArcPolicy.slot(selectedReminderId, reminders)
+            val reduced = settings.reduceMotion || knob.animatorScale == 0f
+            if (RecordingAnimation.usesMicrophoneLevel(knob.voiceAnimation, reduced)) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val dt = if (meterSampleAt == 0L) 0.055f else (now - meterSampleAt) / 1000f
+                // Ignore the first sample, which can be zero right after starting.
+                val raw = try { rec.maxAmplitude } catch (_: Exception) { 0 }
+                if (meterSampleAt != 0L || raw > 0) {
+                    meterLevel = RecordingAnimation.smooth(meterLevel, RecordingAnimation.levelFromAmplitude(raw), dt)
+                }
+                meterSampleAt = now
+                knob.voiceLevel = meterLevel
+                knob.pushWaveLevel(meterLevel)
+                meterHandler.postDelayed(this, 55L)
+            } else {
+                meterHandler.postDelayed(this, 250L)
+            }
         }
     }
     private var inputSource = "manual"
@@ -976,12 +981,15 @@ class MainActivity : BaseActivity() {
 
     private fun startVoiceMeter() {
         meterLevel = 0f
+        meterSampleAt = 0L
         meterHandler.removeCallbacks(meterRunnable)
         if (::knob.isInitialized) {
             knob.reduceMotion = settings.reduceMotion
-            knob.voiceAnimation = settings.voiceAnimation
-            knob.voiceActive = true
+            knob.animatorScale = RingMotion.animatorScale(this)
             knob.voiceLevel = 0f
+            // Read the saved choice at the start of every recording.
+            val animation = RecordingAnimation.normalize(store.loadSettings().voiceAnimation)
+            knob.beginRecordingArc(RecordingArcPolicy.slot(selectedReminderId, reminders), animation)
         }
         meterHandler.post(meterRunnable)
     }
@@ -1597,6 +1605,7 @@ class MainActivity : BaseActivity() {
         selectedReminderId = KnobSelection.reconcile(selectedReminderId, reminders)
         val viewed = KnobSelection.selected(selectedReminderId, reminders)
         val slot = KnobSelection.dialSlot(selectedReminderId, reminders)
+        if (voiceRecording) knob.recordingSlot = RecordingArcPolicy.slot(selectedReminderId, reminders)
         knob.ringColor = ReminderColors.colorForSlot(slot, palette.isLight)
         knob.reduceMotion = settings.reduceMotion
         knob.animatorScale = RingMotion.animatorScale(this)

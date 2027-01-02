@@ -204,12 +204,10 @@
     <string name="settings_vibrateOnTapHint">A small vibration confirms your tap.</string>
     <string name="settings_videoEnabled">Video recall</string>
     <string name="settings_videoEnabledHint">Shows the Record video camera button.</string>
-    <string name="settings_voiceAnimation">Voice recording animation</string>
-    <string name="settings_voiceAnimation_breath">Breathing jelly</string>
-    <string name="settings_voiceAnimation_glow">Calm rim glow</string>
-    <string name="settings_voiceAnimation_jelly">Jelly shimmer</string>
-    <string name="settings_voiceAnimation_light">Underwater light</string>
-    <string name="settings_voiceAnimation_liquid">Liquid fill</string>
+    <string name="settings_voiceAnimation">Recording animation</string>
+    <string name="settings_voiceAnimation_breathingGlow">Breathing glow ring</string>
+    <string name="settings_voiceAnimation_elapsedArc">Elapsed-time arc</string>
+    <string name="settings_voiceAnimation_innerWaveform">Inner waveform</string>
     <string name="settings_voiceAnimationHint">Shown on the time dial while you hold Record voice.</string>
     <string name="settings_voiceEnabled">Voice input</string>
     <string name="settings_voiceEnabledHint">Shows the Speak task microphone button.</string>

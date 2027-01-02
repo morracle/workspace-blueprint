@@ -89,7 +89,7 @@ class KnobView(context: Context) : View(context) {
             }
         }
 
-    var voiceAnimation: String = "jelly"
+    var voiceAnimation: String = RecordingAnimation.DEFAULT
         set(value) {
             if (field != value) {
                 field = value
@@ -97,15 +97,37 @@ class KnobView(context: Context) : View(context) {
             }
         }
 
-    /** Live microphone level 0..1 while a voice note is recording. */
+    /** Smoothed microphone level 0..1 while a voice note is recording. */
     var voiceLevel: Float = 0f
         set(value) {
-            val c = value.coerceIn(0f, 1f)
-            if (field != c) {
-                field = c
-                if (voiceActive) invalidate()
+            field = value.coerceIn(0f, 1f)
+        }
+
+    /** Colour slot of the reminder the current voice note is recorded for. */
+    var recordingSlot: Int = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
             }
         }
+    private var recordingStartedAt = 0L
+    private val waveHistory = FloatArray(RecordingAnimation.BAR_COUNT)
+
+    fun pushWaveLevel(level: Float) {
+        for (i in 0 until waveHistory.size - 1) waveHistory[i] = waveHistory[i + 1]
+        waveHistory[waveHistory.size - 1] = level.coerceIn(0f, 1f)
+    }
+
+    fun beginRecordingArc(slot: Int, animation: String = RecordingAnimation.DEFAULT) {
+        recordingStartedAt = SystemClock.elapsedRealtime()
+        recordingSlot = slot
+        voiceAnimation = RecordingAnimation.normalize(animation)
+        voiceLevel = 0f
+        java.util.Arrays.fill(waveHistory, 0f)
+        voiceActive = true
+        invalidate()
+    }
 
     /** Full colour of the dial ring: the slot being set, or the viewed reminder's slot. */
     var ringColor: Int = 0
@@ -151,7 +173,6 @@ class KnobView(context: Context) : View(context) {
                 field = value
                 if (!value) {
                     voiceLevel = 0f
-                    lastWaterFrameNs = 0L
                 }
                 invalidate()
             }
@@ -160,10 +181,6 @@ class KnobView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val dialClip = Path()
-    private val mintPath = Path()
-    private var waterPhase = 0f
-    private var lastWaterFrameNs = 0L
 
     init {
         isFocusable = true
@@ -199,7 +216,11 @@ class KnobView(context: Context) : View(context) {
         // Viewing a running reminder: the whole ring carries its colour (dimmed),
         // and the remaining part is drawn full strength on top, so the colour
         // stays visible even when little time is left.
-        paint.color = if (viewing) withAlpha(ringBase, 0.38f) else p.track
+        paint.color = when {
+            voiceActive && RecordingAnimation.normalize(voiceAnimation) == RecordingAnimation.ARC -> p.track
+            viewing -> withAlpha(ringBase, 0.38f)
+            else -> p.track
+        }
         paint.shader = null
         canvas.drawArc(rect, 135f, 270f, false, paint)
 
@@ -224,23 +245,39 @@ class KnobView(context: Context) : View(context) {
         paint.color = ring
         paint.style = Paint.Style.STROKE
         paint.shader = null
-        if (sweep > 0f) {
-            if (voiceActive && !reduceMotion) {
-                drawWigglingMintArc(canvas, cx, cy, arcR, sweep)
-            } else {
+        val recordingReduced = reduceMotion || animatorScale == 0f
+        val recordingElapsed = if (voiceActive) (SystemClock.elapsedRealtime() - recordingStartedAt).coerceAtLeast(0L) else 0L
+        if (voiceActive && RecordingAnimation.normalize(voiceAnimation) != RecordingAnimation.ARC) {
+            // A and C keep a still timer ring, in the same reminder colour.
+            if (sweep > 0f) {
+                paint.color = ReminderColors.colorForSlot(recordingSlot, p.isLight)
                 canvas.drawArc(rect, 135f, sweep, false, paint)
             }
-        }
+        } else if (voiceActive) {
+            // Elapsed-time arc: steady, in the colour of the reminder being recorded for.
+            val progress = RecordingArcPolicy.progress(recordingElapsed, recordingReduced)
+            if (progress > 0f) {
+                paint.color = ReminderColors.colorForSlot(recordingSlot, p.isLight)
+                // Wider than the timer ring, but still inside the knob view.
+                paint.strokeWidth = trackW + dp(3f)
+                canvas.drawArc(rect, 135f, 270f * progress, false, paint)
+                paint.strokeWidth = trackW
+            }
+        } else {
+            if (sweep > 0f) {
+                canvas.drawArc(rect, 135f, sweep, false, paint)
+            }
 
-        // Rotating hue on top: soft lighter band of the ring's own colour travelling around it.
-        // While viewing, it travels around the whole ring; otherwise along the coloured arc.
-        if (viewing || sweep > 0f) {
-            val hueAngle = RingMotion.hueAngle(SystemClock.uptimeMillis(), reduceMotion, animatorScale)
-            paint.shader = hueShader(cx, cy, RingMotion.hueTint(ring, p.isLight), hueAngle)
-            paint.strokeWidth = trackW * 0.8f
-            canvas.drawArc(rect, 135f, if (viewing) 270f else sweep, false, paint)
-            paint.shader = null
-            paint.strokeWidth = trackW
+            // Rotating hue on top: soft lighter band of the ring's own colour travelling around it.
+            // While viewing, it travels around the whole ring; otherwise along the coloured arc.
+            if (viewing || sweep > 0f) {
+                val hueAngle = RingMotion.hueAngle(SystemClock.uptimeMillis(), reduceMotion, animatorScale)
+                paint.shader = hueShader(cx, cy, RingMotion.hueTint(ring, p.isLight), hueAngle)
+                paint.strokeWidth = trackW * 0.8f
+                canvas.drawArc(rect, 135f, if (viewing) 270f else sweep, false, paint)
+                paint.shader = null
+                paint.strokeWidth = trackW
+            }
         }
 
         // Dark glass dial face.
@@ -263,7 +300,9 @@ class KnobView(context: Context) : View(context) {
             paint.color = p.wellBorder
             canvas.drawCircle(cx, cy, dialR * 0.66f, paint)
         }
-        if (voiceActive) drawVoiceAnimation(canvas, p, cx, cy, dialR)
+        if (voiceActive && RecordingAnimation.normalize(voiceAnimation) == RecordingAnimation.GLOW) {
+            drawRecordingGlow(canvas, p, cx, cy, dialR, recordingElapsed, recordingReduced)
+        }
         // Glass rim: lit on top, deeper at the bottom, with a darker inner wall line.
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(if (p.glassFx) 3.5f else 3f)
@@ -308,7 +347,9 @@ class KnobView(context: Context) : View(context) {
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = Ui.typeface(true, clearFont)
         paint.color = p.ink
-        if (viewing) {
+        if (voiceActive && RecordingAnimation.normalize(voiceAnimation) == RecordingAnimation.WAVEFORM) {
+            drawRecordingWaveform(canvas, p, cx, cy, dialR, recordingElapsed, recordingReduced)
+        } else if (viewing) {
             // Remaining time big, unit under it, original duration smaller below.
             paint.textSize = dialR * 0.56f
             val valueBaseline = cy + dialR * 0.04f
@@ -327,14 +368,14 @@ class KnobView(context: Context) : View(context) {
             canvas.drawText(label.unit, cx, valueBaseline + dialR * 0.34f, paint)
         }
 
-        if (voiceActive && !reduceMotion) {
-            val now = System.nanoTime()
-            if (lastWaterFrameNs != 0L) {
-                val dt = ((now - lastWaterFrameNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                waterPhase += dt * (0.85f + 1.6f * voiceLevel)
+        if (voiceActive) {
+            if (isShown && windowVisibility == VISIBLE) {
+                removeCallbacks(recordingFrame)
+                val mode = RecordingAnimation.normalize(voiceAnimation)
+                if (!recordingReduced || mode != RecordingAnimation.GLOW) {
+                    postDelayed(recordingFrame, RecordingArcPolicy.nextFrameDelay(recordingElapsed, recordingReduced))
+                }
             }
-            lastWaterFrameNs = now
-            postInvalidateOnAnimation()
         } else if ((sweep > 0f || viewing) && RingMotion.rotationEnabled(reduceMotion, animatorScale) &&
             isShown && windowVisibility == VISIBLE && hasWindowFocus()
         ) {
@@ -358,187 +399,59 @@ class KnobView(context: Context) : View(context) {
         if (isVisible) invalidate()
     }
 
-    /** Outer mint ring ripples while the microphone is recording. */
-    private fun drawWigglingMintArc(canvas: Canvas, cx: Float, cy: Float, arcR: Float, sweep: Float) {
-        val level = (0.16f + 0.84f * voiceLevel).coerceIn(0f, 1f)
-        val amp = dp(4.8f + 7.4f * level)
-        val steps = 72
-        mintPath.reset()
-        for (i in 0..steps) {
-            val t = i / steps.toFloat()
-            val angle = Math.toRadians((135f + sweep * t).toDouble())
-            val wobble = sin(waterPhase * 2.4f + t * 11f) * amp +
-                sin(waterPhase * 1.3f + t * 6.5f) * amp * 0.45f
-            val r = arcR + wobble
-            val x = cx + cos(angle).toFloat() * r
-            val y = cy + sin(angle).toFloat() * r
-            if (i == 0) mintPath.moveTo(x, y) else mintPath.lineTo(x, y)
-        }
-        canvas.drawPath(mintPath, paint)
-    }
-
-    private fun drawVoiceAnimation(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float) {
-        when (voiceAnimation) {
-            "liquid" -> drawLiquidFill(canvas, p, cx, cy, dialR)
-            "light" -> drawUnderwaterLight(canvas, p, cx, cy, dialR)
-            "breath" -> drawBreathingJelly(canvas, p, cx, cy, dialR)
-            "glow" -> drawCalmRimGlow(canvas, p, cx, cy, dialR)
-            else -> drawWaterSurface(canvas, p, cx, cy, dialR)
-        }
-    }
-
-    private fun clipDial(canvas: Canvas, cx: Float, cy: Float, dialR: Float) {
-        canvas.save()
-        dialClip.reset()
-        dialClip.addCircle(cx, cy, dialR - dp(2f), Path.Direction.CW)
-        canvas.clipPath(dialClip)
-        paint.shader = null
-    }
-
-    /** Mint liquid that rises and sloshes with the microphone level. */
-    private fun drawLiquidFill(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float) {
-        val level = (0.16f + 0.84f * voiceLevel).coerceIn(0f, 1f)
-        clipDial(canvas, cx, cy, dialR)
-        val fill = dialR * (0.22f + 0.62f * level)
-        val surfaceY = cy + dialR - fill
-        val amp = dialR * (0.04f + 0.08f * level)
-        mintPath.reset()
-        mintPath.moveTo(cx - dialR, cy + dialR)
-        var x = cx - dialR
-        while (x <= cx + dialR) {
-            val y = surfaceY + sin(waterPhase * 1.4f + (x - cx) / dialR * 3.2f) * amp
-            mintPath.lineTo(x, y)
-            x += dp(3f)
-        }
-        mintPath.lineTo(cx + dialR, cy + dialR)
-        mintPath.close()
-        paint.style = Paint.Style.FILL
-        paint.color = withAlpha(p.accent, 0.28f + 0.22f * level)
-        canvas.drawPath(mintPath, paint)
-        mintPath.reset()
-        x = cx - dialR
-        mintPath.moveTo(x, surfaceY + sin(waterPhase * 1.4f + (x - cx) / dialR * 3.2f) * amp)
-        while (x <= cx + dialR) {
-            val y = surfaceY + sin(waterPhase * 1.4f + (x - cx) / dialR * 3.2f) * amp
-            mintPath.lineTo(x, y)
-            x += dp(3f)
-        }
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(3.5f + 2.5f * level)
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.color = withAlpha(p.ink, 0.22f + 0.20f * level)
-        canvas.drawPath(mintPath, paint)
-        canvas.restore()
-    }
-
-    /** Soft drifting light patches, like sun through water. */
-    private fun drawUnderwaterLight(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float) {
-        val level = (0.16f + 0.84f * voiceLevel).coerceIn(0f, 1f)
-        clipDial(canvas, cx, cy, dialR)
-        paint.style = Paint.Style.FILL
-        paint.color = withAlpha(p.accent, 0.14f + 0.16f * level)
-        canvas.drawCircle(cx, cy, dialR, paint)
-        for (i in 0..3) {
-            val drift = waterPhase * (0.35f + i * 0.08f) + i * 1.4f
-            val bx = cx + cos(drift) * dialR * 0.28f
-            val by = cy + sin(drift * 0.7f + i) * dialR * 0.24f
-            val rx = dialR * (0.28f + 0.10f * level + 0.05f * sin(drift))
-            val ry = dialR * (0.16f + 0.08f * level)
-            paint.color = withAlpha(if (i % 2 == 0) p.accent else p.ink, 0.20f + 0.22f * level)
-            canvas.save()
-            canvas.rotate(18f * i + waterPhase * 8f, bx, by)
-            canvas.drawOval(RectF(bx - rx, by - ry, bx + rx, by + ry), paint)
-            canvas.restore()
-        }
-        canvas.restore()
-    }
-
-    /** One soft mass that swells and settles with the voice. */
-    private fun drawBreathingJelly(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float) {
-        val level = (0.16f + 0.84f * voiceLevel).coerceIn(0f, 1f)
-        clipDial(canvas, cx, cy, dialR)
-        val pulse = 0.5f + 0.5f * sin(waterPhase * 1.1f)
-        val rx = dialR * (0.38f + 0.24f * level + 0.08f * pulse)
-        val ry = dialR * (0.32f + 0.20f * level + 0.07f * (1f - pulse))
-        paint.style = Paint.Style.FILL
-        paint.color = withAlpha(p.accent, 0.28f + 0.28f * level)
-        canvas.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), paint)
-        paint.color = withAlpha(p.ink, 0.16f + 0.16f * level)
-        canvas.drawOval(
-            RectF(cx - rx * 0.55f, cy - ry * 0.70f, cx + rx * 0.15f, cy - ry * 0.10f),
-            paint,
+    private fun drawRecordingGlow(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float, elapsed: Long, reduced: Boolean) {
+        val color = ReminderColors.colorForSlot(recordingSlot, p.isLight)
+        val v = if (reduced) 0f else voiceLevel
+        val breath = if (reduced) 0.5f else (0.5f - 0.5f * cos(elapsed / 4000f * 2f * Math.PI.toFloat()))
+        val amount = if (reduced) 0.35f else minOf(1f, 0.10f + 0.76f * v + 0.10f * breath)
+        val outer = dialR * (1.05f + 0.22f * amount)
+        glowPaint.reset()
+        glowPaint.isAntiAlias = true
+        glowPaint.style = Paint.Style.FILL
+        glowPaint.shader = RadialGradient(
+            cx, cy, outer,
+            intArrayOf(withAlpha(color, 0f), withAlpha(color, 0f), withAlpha(color, 0.10f + amount * 0.40f), withAlpha(color, 0.05f + amount * 0.22f), withAlpha(color, 0f)),
+            floatArrayOf(0f, 0.55f - 0.10f * amount, 0.82f, 0.91f, 1f),
+            Shader.TileMode.CLAMP,
         )
-        canvas.restore()
+        canvas.drawCircle(cx, cy, outer, glowPaint)
+        glowPaint.shader = null
+        glowPaint.style = Paint.Style.STROKE
+        glowPaint.strokeWidth = dp(3f + (if (reduced) 1f else v * 4f))
+        glowPaint.color = withAlpha(color, minOf(1f, 0.35f + amount * 0.60f))
+        canvas.drawCircle(cx, cy, dialR * (0.93f + v * 0.04f), glowPaint)
     }
 
-    /** Quiet inner rim that brightens and thickens with the voice. */
-    private fun drawCalmRimGlow(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float) {
-        val level = (0.16f + 0.84f * voiceLevel).coerceIn(0f, 1f)
-        val pulse = 0.5f + 0.5f * sin(waterPhase * 1.3f)
-        clipDial(canvas, cx, cy, dialR)
-        paint.style = Paint.Style.FILL
-        paint.color = withAlpha(p.accent, 0.06f + 0.10f * level)
-        canvas.drawCircle(cx, cy, dialR, paint)
+    private fun drawRecordingWaveform(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float, elapsed: Long, reduced: Boolean) {
+        val color = ReminderColors.colorForSlot(recordingSlot, p.isLight)
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = dp(6f + 8f * level + 2f * pulse)
-        paint.color = withAlpha(p.accent, 0.28f + 0.40f * level)
-        canvas.drawCircle(cx, cy, dialR - dp(8f), paint)
-        canvas.restore()
-    }
-
-    /** Thick jelly shimmer on the inner dial, driven by the live microphone level. */
-    private fun drawWaterSurface(canvas: Canvas, p: Palette, cx: Float, cy: Float, dialR: Float) {
-        val level = (0.16f + 0.84f * voiceLevel).coerceIn(0f, 1f)
-        canvas.save()
-        dialClip.reset()
-        dialClip.addCircle(cx, cy, dialR - dp(2f), Path.Direction.CW)
-        canvas.clipPath(dialClip)
-
+        paint.strokeWidth = dialR * 0.075f
+        paint.color = color
         paint.shader = null
-        paint.style = Paint.Style.FILL
-        paint.color = withAlpha(p.accent, 0.12f + 0.18f * level)
-        canvas.drawCircle(cx, cy, dialR, paint)
-
-        // Soft filled blobs that squash slowly, like jelly rather than thin water lines.
-        for (i in 0..2) {
-            val wobble = waterPhase * (0.55f + i * 0.12f) + i * 1.7f
-            val bx = cx + cos(wobble) * dialR * (0.16f + 0.10f * level)
-            val by = cy + sin(wobble * 0.82f + i) * dialR * (0.14f + 0.12f * level)
-            val rx = dialR * (0.34f + 0.10f * level + 0.06f * sin(wobble * 1.3f))
-            val ry = dialR * (0.26f + 0.12f * level + 0.07f * cos(wobble * 1.1f))
-            paint.style = Paint.Style.FILL
-            paint.color = withAlpha(if (i == 1) p.ink else p.accent, 0.10f + 0.16f * level)
-            canvas.drawOval(RectF(bx - rx, by - ry, bx + rx, by + ry), paint)
+        val waveY = cy - dialR * 0.20f
+        for (i in 0 until RecordingAnimation.BAR_COUNT) {
+            val h = dialR * RecordingAnimation.barHeight(i, waveHistory[i], reduced)
+            val x = cx + (i - 4) * dialR * 0.145f
+            // Round caps extend by half the stroke on each end; keep the total height.
+            val half = maxOf(0f, (h - paint.strokeWidth) / 2f)
+            canvas.drawLine(x, waveY - half, x, waveY + half, paint)
         }
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        for (i in 0..2) {
-            val ripple = ((waterPhase * 0.12f + i / 3f) % 1f)
-            val radius = dialR * (0.22f + 0.70f * ripple)
-            paint.strokeWidth = dp(5.5f + 4.5f * level) * (1f - ripple * 0.35f)
-            paint.color = withAlpha(p.accent, (0.22f + 0.28f * level) * (1f - ripple))
-            canvas.drawCircle(cx, cy, radius, paint)
-        }
-
+        val secs = (elapsed / 1000L).toInt()
+        val time = String.format(java.util.Locale.US, "%d:%02d", secs / 60, secs % 60)
         paint.style = Paint.Style.FILL
-        paint.color = withAlpha(p.ink, 0.12f + 0.16f * level)
-        val shineX = cx - dialR * 0.26f + sin(waterPhase * 0.45f) * dialR * 0.06f
-        val shineY = cy - dialR * 0.32f + cos(waterPhase * 0.38f) * dialR * 0.04f
-        canvas.drawOval(
-            RectF(
-                shineX - dialR * 0.22f,
-                shineY - dialR * 0.12f,
-                shineX + dialR * 0.22f,
-                shineY + dialR * 0.12f,
-            ),
-            paint,
-        )
-        canvas.restore()
+        paint.strokeCap = Paint.Cap.BUTT
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = dialR * 0.30f
+        paint.color = p.ink
+        canvas.drawText(time, cx, cy + dialR * 0.48f, paint)
     }
+
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val recordingFrame = Runnable { if (voiceActive) invalidate() }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(recordingFrame)
         voiceActive = false
         super.onDetachedFromWindow()
     }

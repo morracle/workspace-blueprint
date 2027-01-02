@@ -90,7 +90,7 @@ class SettingsActivity : BaseActivity() {
                     "voiceAnimation",
                     R.string.settings_voiceAnimation,
                     hint = R.string.settings_voiceAnimationHint,
-                    options = listOf("jelly", "liquid", "light", "breath", "glow"),
+                    options = RecordingAnimation.OPTIONS,
                 ),
             ),
             R.string.settings_group_privacy to listOf(RowDef.Privacy),
@@ -540,11 +540,9 @@ class SettingsActivity : BaseActivity() {
             else -> R.string.settings_knobSound_woody
         }
         "voiceAnimation" -> when (option) {
-            "liquid" -> R.string.settings_voiceAnimation_liquid
-            "light" -> R.string.settings_voiceAnimation_light
-            "breath" -> R.string.settings_voiceAnimation_breath
-            "glow" -> R.string.settings_voiceAnimation_glow
-            else -> R.string.settings_voiceAnimation_jelly
+            RecordingAnimation.GLOW -> R.string.settings_voiceAnimation_breathingGlow
+            RecordingAnimation.WAVEFORM -> R.string.settings_voiceAnimation_innerWaveform
+            else -> R.string.settings_voiceAnimation_elapsedArc
         }
         else -> R.string.settings_title
     }
