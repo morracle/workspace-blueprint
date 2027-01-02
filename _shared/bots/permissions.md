@@ -21,4 +21,6 @@ Applies to every bot, together with its job card. The stricter rule wins. If an 
 | Emulator | Start the existing emulator; install test builds; run tests; take screenshots and read logs | Downloading new system images; creating new emulator devices | Wipe the emulator or delete its data |
 | Money and purchases | Check prices and report options | Always ask before any purchase, subscription, paid trial, booking or payment | Spend money without Morad's explicit approval of that specific purchase |
 
+**Exception for OpenCode connectors:** Any bot may temporarily toggle only `mcp.servers.firecrawl.disabled` or `mcp.servers.hex.disabled` in `C:\Users\Morad\.config\opencode\opencode.json` without asking Morad, following [Disabled connectors](token-efficiency.md#disabled-connectors). It must turn the connector off again when done, log the use and mention it to Morad. All other changes to files outside the workspace still require approval.
+
 Every bot must follow [token-efficiency.md](token-efficiency.md).

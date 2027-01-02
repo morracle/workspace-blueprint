@@ -405,7 +405,7 @@ if (manifest) {
       if (!exists(p) || read(p).trim().length === 0) fail(`_shared/bots/${name} is missing or empty`);
       else ok();
     }
-    const supporting = new Set([...required.filter((n) => n !== "grok-bot.md" && n !== "agent-skills-brain.md"), "token-efficiency.md"]);
+    const supporting = new Set([...required.filter((n) => n !== "grok-bot.md" && n !== "agent-skills-brain.md"), "token-efficiency.md", "providers.md"]);
     const cardFields = ["Job", "Inputs/triggers", "Output", "Never", "Ask me first"];
     if (isDir(botsDir)) {
       for (const entry of fs.readdirSync(botsDir, { withFileTypes: true })) {
