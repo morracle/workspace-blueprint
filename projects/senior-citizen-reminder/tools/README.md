@@ -107,8 +107,8 @@ If a terminal was opened before setup finished, run `. .\tools\android-env.ps1` 
 
 ## Build modes (Morad's rule, 2027-01-02)
 
-**Default: B.** Morad chose it on 2027-01-02. Don't ask each time. Use A only when he asks for it, and keep using it until he switches back.
+**Ask every time.** Before every build round, show Morad this lettered list, with a one-line note per option and a recommended pick, and wait for his choice. Never default to a mode silently. Usually recommend B when there are several fixes.
 
 - **A. Separate test build per change:** each fix gets its own quick build, test run and APK on the download page. Use it when you want to try each change on the phone as it lands.
-- **B. Continuous build-to-fix (default):** the bot keeps fixing and re-testing internally (`verify.ps1 -Fast` in between, full gate at the end) without publishing in-between builds, and only one final clean build goes to the download page once every known issue is fixed.
+- **B. Continuous build-to-fix:** the bot keeps fixing and re-testing internally (`verify.ps1 -Fast` in between, full gate at the end) without publishing in-between builds, and only one final clean build goes to the download page once every known issue is fixed.
 
