@@ -387,6 +387,8 @@ class MainActivity : BaseActivity() {
             layoutParams = lp(top = 6f)
         }
         btnMic.addView(micLabel)
+        // Hold-to-record plays its own soft click on press and on release.
+        btnMic.tag = TapSound.VOICE_TAG
         actionRow.addView(btnMic)
         styleMicButton()
 
@@ -833,7 +835,7 @@ class MainActivity : BaseActivity() {
             startVoiceMeter()
             updateMicUi()
             applyHint(s(R.string.composer_recordingVoice), "ok")
-            hapticOneShot()
+            hapticOneShot(control = FeedbackPolicy.Control.VOICE_RECORD_START)
         } catch (e: Exception) {
             AppLog.e("VoiceNote", "start recording failed", e)
             try {
@@ -879,7 +881,7 @@ class MainActivity : BaseActivity() {
                 pendingAudioSeconds = elapsedSec
                 renderAudioChip()
                 applyHint(s(R.string.composer_voiceNoteAttached, elapsedSec.toString()), "ok")
-                hapticOneShot()
+                hapticOneShot(control = FeedbackPolicy.Control.VOICE_RECORD_STOP)
             } else {
                 pendingAudio = false
                 pendingAudioSeconds = 0
@@ -948,7 +950,7 @@ class MainActivity : BaseActivity() {
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
         // Haptic feedback when voice listening starts
-        hapticOneShot()
+        hapticOneShot(control = FeedbackPolicy.Control.DICTATION_START)
         listening = true
         updateMicUi()
         applyHint(s(R.string.composer_listening), "")
@@ -961,11 +963,14 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    /** Beep + short vibration (used for voice start/stop and camera start).
-     * With feedbackMode "chime_only" only the beep is played (sound only). */
-    private fun hapticOneShot(sound: Boolean = true) {
+    /** Soft click + short vibration (used for voice start/stop and camera start).
+     * With feedbackMode "chime_only" only the soft click is played (sound only). */
+    private fun hapticOneShot(
+        sound: Boolean = true,
+        control: FeedbackPolicy.Control = FeedbackPolicy.Control.GENERIC_BUTTON,
+    ) {
         AppLog.i("NseetFB", "hapticOneShot mode=${settings.feedbackMode} sound=" + sound)
-        if (sound) beep()
+        if (sound) TapSound.playCue(this, settings, control)
         if (settings.feedbackMode != "chime_only") {
             try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)) } catch (e: Exception) { AppLog.w("NseetFB", "action vibration failed", e) }
         }
@@ -977,7 +982,7 @@ class MainActivity : BaseActivity() {
         } catch (_: Exception) {
         }
         // Haptic feedback when voice listening stops
-        hapticOneShot()
+        hapticOneShot(control = FeedbackPolicy.Control.DICTATION_STOP)
         listening = false
         updateMicUi()
         // Confirmation feedback based on feedbackMode:
@@ -1011,7 +1016,7 @@ class MainActivity : BaseActivity() {
             // Wave indicator is driven by updateMicUi() from listening state.
             listening = true
             updateMicUi()
-            hapticOneShot()
+            hapticOneShot(control = FeedbackPolicy.Control.DICTATION_CUE)
         }
 
         override fun onRmsChanged(rmsdB: Float) = Unit
@@ -1020,7 +1025,7 @@ class MainActivity : BaseActivity() {
             // Wave indicator is driven by updateMicUi() from listening state.
             listening = false
             updateMicUi()
-            hapticOneShot()
+            hapticOneShot(control = FeedbackPolicy.Control.DICTATION_CUE)
         }
 
         override fun onError(error: Int) {
@@ -1083,8 +1088,8 @@ class MainActivity : BaseActivity() {
         if (settings.feedbackMode == "spoken") {
             speak(s(R.string.composer_videoRecorded))
         } else {
-            // chime_vibrate / both_video: beep + vibration (helper respects chime_only)
-            hapticOneShot()
+            // Soft click + vibration (helper respects chime_only).
+            hapticOneShot(control = FeedbackPolicy.Control.VIDEO_RECORDED)
         }
         val uri: Uri = data?.data ?: return
         try {

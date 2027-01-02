@@ -33,7 +33,9 @@ import android.view.accessibility.AccessibilityEvent
  */
 object TapSound {
     const val SKIP_TAG = "nseet:noTapSound"
+    const val VOICE_TAG = "nseet:voiceSoftClick"
     private const val TAG = "NseetTap"
+    private var voiceCueHandled = false
 
     private var pool: SoundPool? = null
     private var softId = 0
@@ -67,8 +69,13 @@ object TapSound {
     }
 
     /** Play the soft click for one tap, if the feedback settings and ringer allow it. */
-    fun play(context: Context, settings: Settings, what: String) {
-        val allowed = FeedbackPolicy.forTapClick(settings.feedbackMode, ringerNormal(context))
+    fun play(
+        context: Context,
+        settings: Settings,
+        what: String,
+        control: FeedbackPolicy.Control = FeedbackPolicy.Control.GENERIC_BUTTON,
+    ) {
+        val allowed = FeedbackPolicy.softClickFor(control, settings.feedbackMode, ringerNormal(context))
         val rateOk = limiter.allow(SystemClock.uptimeMillis(), false)
         if (!allowed || !rateOk) {
             AppLog.i(TAG, "soft click skipped target=" + what + " mode=" + settings.feedbackMode + " allowed=" + allowed + " rateOk=" + rateOk)
@@ -82,6 +89,91 @@ object TapSound {
         val stream = p.play(softId, 0.8f, 0.8f, 1, 0, 1f)
         AppLog.i(TAG, "soft click target=" + what + " mode=" + settings.feedbackMode + " stream=" + stream)
     }
+
+    /** Recording and video-completion cues replace the former beep with the same soft click. */
+    fun playCue(context: Context, settings: Settings, control: FeedbackPolicy.Control) {
+        if (control == FeedbackPolicy.Control.VOICE_RECORD_START ||
+            control == FeedbackPolicy.Control.VOICE_RECORD_STOP
+        ) {
+            voiceCueHandled = true
+        }
+        play(context, settings, control.name, control)
+    }
+
+    /** Android video controls have their own floating window, outside activity and dialog windows. */
+    fun mediaController(activity: BaseActivity): android.widget.MediaController =
+        object : android.widget.MediaController(activity) {
+            private var downX = 0f
+            private var downY = 0f
+            private var downAt = 0L
+            private var moved = false
+            private val slop = ViewConfiguration.get(activity).scaledTouchSlop
+
+            private fun click(target: View?, suffix: String = "") {
+                if (target == null) return
+                val name = try {
+                    if (target.id != View.NO_ID) resources.getResourceEntryName(target.id) else null
+                } catch (_: Exception) {
+                    null
+                }
+                val control = FeedbackPolicy.videoControl(name, target is android.widget.SeekBar)
+                TapSound.play(activity, activity.settings, control.name + suffix, control)
+            }
+
+            override fun show(timeout: Int) {
+                disableSystemSounds(this)
+                super.show(timeout)
+                disableSystemSounds(rootView)
+            }
+
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        disableSystemSounds(rootView)
+                        downX = ev.rawX
+                        downY = ev.rawY
+                        downAt = ev.eventTime
+                        moved = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (Math.hypot((ev.rawX - downX).toDouble(), (ev.rawY - downY).toDouble()) > slop) moved = true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val held = ev.eventTime - downAt
+                        if (!moved && held < ViewConfiguration.getLongPressTimeout()) {
+                            disableSystemSounds(rootView)
+                            click(clickTarget(rootView, ev.rawX, ev.rawY))
+                        }
+                    }
+                }
+                return super.dispatchTouchEvent(ev)
+            }
+
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                disableSystemSounds(rootView)
+                val k = event.keyCode
+                val media = k == KeyEvent.KEYCODE_HEADSETHOOK || k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                    k == KeyEvent.KEYCODE_SPACE || k == KeyEvent.KEYCODE_MEDIA_PLAY ||
+                    k == KeyEvent.KEYCODE_MEDIA_STOP || k == KeyEvent.KEYCODE_MEDIA_PAUSE
+                if (media) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                        TapSound.play(
+                            activity, activity.settings,
+                            FeedbackPolicy.Control.VIDEO_PLAY_PAUSE.name + " (key)",
+                            FeedbackPolicy.Control.VIDEO_PLAY_PAUSE,
+                        )
+                    }
+                } else {
+                    val activate = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER ||
+                        k == KeyEvent.KEYCODE_NUMPAD_ENTER
+                    if (activate && event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) {
+                        val focused = findFocus()
+                        if (focused != null && focused.isClickable && focused.isEnabled) click(focused, " (key)")
+                    }
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }
 
     /** Hook a window (activity or dialog): no system click sounds, soft click on taps. */
     fun install(window: Window?, activity: BaseActivity) {
@@ -162,6 +254,7 @@ object TapSound {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    voiceCueHandled = false
                     downX = event.rawX
                     downY = event.rawY
                     downAt = event.eventTime
@@ -175,6 +268,15 @@ object TapSound {
                     if (!moved && held < ViewConfiguration.getLongPressTimeout()) {
                         disableSystemSounds(decor)
                         val target = clickTarget(decor, event.rawX, event.rawY)
+                        if (target != null && target.tag == VOICE_TAG) {
+                            // Deliver the recorder's own cue first; click only if it didn't.
+                            val handled = base.dispatchTouchEvent(event)
+                            if (!voiceCueHandled) {
+                                TapSound.play(activity, activity.settings, label(target), FeedbackPolicy.Control.VOICE_RECORD_START)
+                            }
+                            voiceCueHandled = false
+                            return handled
+                        }
                         if (target != null) {
                             TapSound.play(activity, activity.settings, label(target))
                         }
@@ -195,6 +297,15 @@ object TapSound {
                     focused !is android.widget.EditText && !isKnobSide(focused)
                 ) {
                     disableSystemSounds(decor)
+                    if (focused.tag == VOICE_TAG) {
+                        voiceCueHandled = false
+                        val handled = base.dispatchKeyEvent(event)
+                        if (!voiceCueHandled) {
+                            TapSound.play(activity, activity.settings, label(focused) + " (key)", FeedbackPolicy.Control.VOICE_RECORD_START)
+                        }
+                        voiceCueHandled = false
+                        return handled
+                    }
                     TapSound.play(activity, activity.settings, label(focused) + " (key)")
                 }
             }

@@ -82,6 +82,60 @@ object FeedbackPolicy {
      */
     fun forTapClick(mode: String, ringerNormal: Boolean): Boolean = forAlarm(mode).chime && ringerNormal
 
+    enum class Control {
+        GENERIC_BUTTON,
+        VOICE_RECORD_START,
+        VOICE_RECORD_STOP,
+        DICTATION_START,
+        DICTATION_STOP,
+        DICTATION_CUE,
+        VOICE_PLAYBACK,
+        VIDEO_RECORD,
+        VIDEO_RECORDED,
+        VIDEO_OPEN,
+        VIDEO_PLAY_PAUSE,
+        VIDEO_REWIND,
+        VIDEO_FORWARD,
+        VIDEO_SEEK,
+        ALARM,
+        KNOB,
+        START_REMINDER,
+    }
+
+    enum class Sound { SOFT_CLICK, ALARM_CHIME, KNOB_TICK, TWO_KNOCK }
+
+    /** Every button and media control uses the soft click; only three sounds are preserved. */
+    fun soundFor(control: Control): Sound = when (control) {
+        Control.ALARM -> Sound.ALARM_CHIME
+        Control.KNOB -> Sound.KNOB_TICK
+        Control.START_REMINDER -> Sound.TWO_KNOCK
+        Control.GENERIC_BUTTON,
+        Control.VOICE_RECORD_START,
+        Control.VOICE_RECORD_STOP,
+        Control.DICTATION_START,
+        Control.DICTATION_STOP,
+        Control.DICTATION_CUE,
+        Control.VOICE_PLAYBACK,
+        Control.VIDEO_RECORD,
+        Control.VIDEO_RECORDED,
+        Control.VIDEO_OPEN,
+        Control.VIDEO_PLAY_PAUSE,
+        Control.VIDEO_REWIND,
+        Control.VIDEO_FORWARD,
+        Control.VIDEO_SEEK -> Sound.SOFT_CLICK
+    }
+
+    fun softClickFor(control: Control, mode: String, ringerNormal: Boolean): Boolean =
+        soundFor(control) == Sound.SOFT_CLICK && forTapClick(mode, ringerNormal)
+
+    fun videoControl(resourceName: String?, seekBar: Boolean): Control = when {
+        seekBar || resourceName == "mediacontroller_progress" -> Control.VIDEO_SEEK
+        resourceName == "ffwd" || resourceName == "next" -> Control.VIDEO_FORWARD
+        resourceName == "rew" || resourceName == "prev" -> Control.VIDEO_REWIND
+        resourceName == "pause" -> Control.VIDEO_PLAY_PAUSE
+        else -> Control.GENERIC_BUTTON
+    }
+
     /** Knob choices offered in Settings (2027-01-02: Woody, Glassy, Off; Soft became the tap sound). */
     val KNOB_CHOICES = listOf(KNOB_WOODY, KNOB_GLASSY, KNOB_OFF)
 

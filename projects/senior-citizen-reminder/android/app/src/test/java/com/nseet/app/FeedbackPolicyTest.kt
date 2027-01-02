@@ -77,4 +77,65 @@ class FeedbackPolicyTest {
         val t = FeedbackPolicy.forTap("weird", vibrateOnTap = true)
         assertFalse(t.chime); assertFalse(t.vibration)
     }
+
+    // ------------------------------------------------ voice and media controls
+
+    private fun assertSoftClick(vararg controls: FeedbackPolicy.Control) {
+        for (c in controls) {
+            org.junit.Assert.assertEquals(c.name, FeedbackPolicy.Sound.SOFT_CLICK, FeedbackPolicy.soundFor(c))
+            for (mode in listOf(
+                FeedbackPolicy.MODE_CHIME_VIBRATE,
+                FeedbackPolicy.MODE_CHIME_ONLY,
+                FeedbackPolicy.MODE_BOTH_VIDEO,
+            )) {
+                assertTrue(c.name + " in " + mode, FeedbackPolicy.softClickFor(c, mode, ringerNormal = true))
+                assertFalse(c.name + " with silent ringer", FeedbackPolicy.softClickFor(c, mode, ringerNormal = false))
+            }
+            assertFalse(c.name + " in spoken mode", FeedbackPolicy.softClickFor(c, FeedbackPolicy.MODE_SPOKEN, ringerNormal = true))
+        }
+    }
+
+    @Test fun voiceControls_mapToSoftClick() {
+        assertSoftClick(
+            FeedbackPolicy.Control.VOICE_RECORD_START,
+            FeedbackPolicy.Control.VOICE_RECORD_STOP,
+            FeedbackPolicy.Control.DICTATION_START,
+            FeedbackPolicy.Control.DICTATION_STOP,
+            FeedbackPolicy.Control.DICTATION_CUE,
+            FeedbackPolicy.Control.VOICE_PLAYBACK,
+        )
+    }
+
+    @Test fun videoAndMediaControls_mapToSoftClick() {
+        val expected = mapOf(
+            "pause" to FeedbackPolicy.Control.VIDEO_PLAY_PAUSE,
+            "rew" to FeedbackPolicy.Control.VIDEO_REWIND,
+            "ffwd" to FeedbackPolicy.Control.VIDEO_FORWARD,
+            "prev" to FeedbackPolicy.Control.VIDEO_REWIND,
+            "next" to FeedbackPolicy.Control.VIDEO_FORWARD,
+        )
+        for ((name, control) in expected) {
+            val actual = FeedbackPolicy.videoControl(name, seekBar = false)
+            org.junit.Assert.assertEquals(control, actual)
+            assertSoftClick(actual)
+        }
+        val seek = FeedbackPolicy.videoControl("mediacontroller_progress", seekBar = true)
+        org.junit.Assert.assertEquals(FeedbackPolicy.Control.VIDEO_SEEK, seek)
+        assertSoftClick(
+            seek,
+            FeedbackPolicy.Control.VIDEO_RECORD,
+            FeedbackPolicy.Control.VIDEO_RECORDED,
+            FeedbackPolicy.Control.VIDEO_OPEN,
+            FeedbackPolicy.Control.GENERIC_BUTTON,
+        )
+    }
+
+    @Test fun alarmKnobAndStart_keepTheirOwnSounds() {
+        org.junit.Assert.assertEquals(FeedbackPolicy.Sound.ALARM_CHIME, FeedbackPolicy.soundFor(FeedbackPolicy.Control.ALARM))
+        org.junit.Assert.assertEquals(FeedbackPolicy.Sound.KNOB_TICK, FeedbackPolicy.soundFor(FeedbackPolicy.Control.KNOB))
+        org.junit.Assert.assertEquals(FeedbackPolicy.Sound.TWO_KNOCK, FeedbackPolicy.soundFor(FeedbackPolicy.Control.START_REMINDER))
+        for (c in listOf(FeedbackPolicy.Control.ALARM, FeedbackPolicy.Control.KNOB, FeedbackPolicy.Control.START_REMINDER)) {
+            assertFalse(FeedbackPolicy.softClickFor(c, FeedbackPolicy.MODE_CHIME_VIBRATE, ringerNormal = true))
+        }
+    }
 }

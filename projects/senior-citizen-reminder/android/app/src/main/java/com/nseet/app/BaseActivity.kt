@@ -7,8 +7,6 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -380,7 +378,7 @@ abstract class BaseActivity : Activity() {
         dialog.show()
         if (video != null) {
             video.setVideoPath(file.absolutePath)
-            val controller = MediaController(this)
+            val controller: MediaController = TapSound.mediaController(this)
             controller.setAnchorView(video)
             video.setMediaController(controller)
             video.setOnPreparedListener { mp ->
@@ -398,19 +396,6 @@ abstract class BaseActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- feedback
-
-    /** One-shot beep (ToneGenerator beep). */
-    fun beep() {
-        try {
-            val tone = ToneGenerator(AudioManager.STREAM_ALARM, 922)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 450)
-            Handler(Looper.getMainLooper()).postDelayed({
-                try { tone.stopTone(); tone.release() } catch (_: Exception) { }
-            }, 180)
-        } catch (e: Exception) {
-            AppLog.w("NseetFB", "beep failed", e)
-        }
-    }
 
     /**
      * Generic button-tap feedback.
