@@ -134,6 +134,7 @@ object ReminderScheduler {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(reminder.task)
+            .setColor(ReminderColors.colorForSlot(reminder.colorSlot, light = false))
             .setCategory(Notification.CATEGORY_ALARM)
             .setPriority(Notification.PRIORITY_MAX)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

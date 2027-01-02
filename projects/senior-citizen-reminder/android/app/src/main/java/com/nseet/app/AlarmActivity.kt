@@ -95,7 +95,7 @@ class AlarmActivity : BaseActivity() {
         root.contentDescription = s(R.string.alarm_title)
         setContentView(root)
 
-        val card = card(radiusDp = 28f, borderColor = palette.accent)
+        val card = card(radiusDp = 28f, borderColor = ReminderColors.colorForSlot(reminder.colorSlot, palette.isLight), strokeDp = 4f)
         card.gravity = Gravity.CENTER_HORIZONTAL
         col.addView(card)
 

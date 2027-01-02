@@ -9,6 +9,7 @@
     <string name="app_name">نسيت</string>
     <string name="app_tagline">تذكير بما يهم</string>
     <string name="btn_camera">سجّل فيديو</string>
+    <string name="btn_cancelReminder">إلغاء</string>
     <string name="btn_delete">حذف</string>
     <string name="btn_done">تم</string>
     <string name="btn_mic">تحدّث بالمهمة</string>
@@ -33,6 +34,10 @@
     <string name="camera_stop">أوقف التسجيل</string>
     <string name="camera_title">سجّل تذكيراً بالفيديو</string>
     <string name="camera_use">استخدم هذا الفيديو</string>
+    <string name="cancel_body">سيتم إلغاء %1$s ولن يصلك تنبيه به.</string>
+    <string name="cancel_confirm">نعم، ألغِه</string>
+    <string name="cancel_keep">احتفظ به</string>
+    <string name="cancel_title">هل تريد إلغاء هذا التذكير؟</string>
     <string name="common_back">رجوع</string>
     <string name="common_cancel">إلغاء</string>
     <string name="common_close">إغلاق</string>
@@ -43,6 +48,7 @@
     <string name="composer_cameraStarting">جارٍ فتح الكاميرا…</string>
     <string name="composer_cameraUnsupported">الكاميرا غير متاحة هنا. يمكنك المتابعة بدون فيديو.</string>
     <string name="composer_decrease">وقت أقل</string>
+    <string name="composer_draftNote">تضبط تذكيراً جديداً. التذكيرات الجارية تستمر في العد.</string>
     <string name="composer_durationFromSpeech">ضُبطت المدة على %1$s حسب ما قلته.</string>
     <string name="composer_durationLabel">كم من الوقت ستستغرق؟</string>
     <string name="composer_holdToRecord">اضغط مطولاً على الميكروفون لتسجيل ملاحظة صوتية</string>
@@ -71,6 +77,7 @@
     <string name="home_subtitle">سجّل صوتاً أو صوّرها — ثم اضبط الوقت.</string>
     <string name="home_title">ماذا تفعل الآن؟</string>
     <string name="list_active">التذكيرات</string>
+    <string name="list_activeCount">%1$s نشطة</string>
     <string name="list_completed">اكتملت</string>
     <string name="list_dueNow">حان وقت التحقق!</string>
     <string name="list_empty">لا توجد تذكيرات بعد.</string>
@@ -81,6 +88,7 @@
     <string name="list_noHistory">لم ينتهِ شيء بعد.</string>
     <string name="list_noVideo">بدون فيديو</string>
     <string name="list_remaining">باقي %1$s</string>
+    <string name="list_reminderNumber">التذكير رقم %1$s</string>
     <string name="list_today">اليوم</string>
     <string name="settings_biggerButtons">أزرار أكبر</string>
     <string name="settings_biggerButtonsHint">يجعل كل زر أسهل في الضغط.</string>

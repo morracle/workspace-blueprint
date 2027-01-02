@@ -1,4 +1,4 @@
-﻿package com.nseet.app
+package com.nseet.app
 
 import android.Manifest
 import android.app.Dialog
@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
@@ -75,6 +76,8 @@ class MainActivity : BaseActivity() {
     private lateinit var durationNumberFull: TextView
     private lateinit var durationOff: TextView
     private lateinit var activeList: LinearLayout
+    private lateinit var activeMarker: LinearLayout
+    private lateinit var draftNote: TextView
     private lateinit var historyList: LinearLayout
     private lateinit var activeEmpty: LinearLayout
     private lateinit var historyEmpty: TextView
@@ -512,6 +515,21 @@ class MainActivity : BaseActivity() {
         card.addView(tv(s(R.string.composer_durationLabel), 1.0f, true, palette.accent, Gravity.START).apply {
             layoutParams = lp(top = 20f, bottom = 6f)
         })
+        // Multi-reminder marker: coloured numbered dots + "N active", shown when 2+ run.
+        activeMarker = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+            layoutParams = lp(top = 4f, bottom = 8f)
+        }
+        card.addView(activeMarker)
+        draftNote = tv("", 0.95f, true, palette.inkSoft, Gravity.START).apply {
+            visibility = View.GONE
+            layoutParams = lp(bottom = 6f)
+        }
+        card.addView(draftNote)
+
         durationControls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = lp()
@@ -1192,10 +1210,11 @@ class MainActivity : BaseActivity() {
 
     private fun reminderCard(reminder: Reminder, history: Boolean): View {
         val due = !history && remainingFor(reminder, System.currentTimeMillis()).expired
-        val border = if (due) palette.danger else palette.glassBorder
+        val reminderColor = reminderColor(reminder)
+        val border = if (history) palette.glassBorder else reminderColor
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = glassCard(22f, border, strokeDp = 2f)
+            background = glassCard(22f, border, strokeDp = if (history) 2f else 4f)
             setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
         }
 
@@ -1208,6 +1227,12 @@ class MainActivity : BaseActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(8f)
             }
+        }
+        if (!history) {
+            top.addView(colorChip(reminder), LinearLayout.LayoutParams(dp(44f), dp(44f)).apply {
+                marginEnd = dp(12f)
+            })
+            top.removeView(task)
         }
         top.addView(task)
 
@@ -1249,7 +1274,12 @@ class MainActivity : BaseActivity() {
         if (reminder.hasAudio) {
             actions.addView(actionButton(s(R.string.btn_playVoice), Btn.GLASS) { playVoiceNote(reminder) })
         }
-        actions.addView(actionButton(s(R.string.btn_delete), Btn.DANGER_OUTLINE) { handleAction("delete", reminder) })
+        if (history) {
+            actions.addView(actionButton(s(R.string.btn_delete), Btn.DANGER_OUTLINE) { handleAction("delete", reminder) })
+        } else {
+            // Running reminders: a clear X cancel that always asks first.
+            actions.addView(actionButton("✕  " + s(R.string.btn_cancelReminder), Btn.DANGER_OUTLINE) { confirmCancel(reminder) })
+        }
         if (actions.childCount > 0) card.addView(actions)
         if (!history) {
             val done = hugeButton(s(R.string.btn_done), Btn.PRIMARY) { handleAction("done", reminder) }
@@ -1269,6 +1299,7 @@ class MainActivity : BaseActivity() {
         for (r in active) {
             activeList.addView(reminderCard(r, history = false), lp(bottom = 12f))
         }
+        renderActiveMarker(active)
 
         historyList.removeAllViews()
         historyEmpty.visibility = if (history.isEmpty()) View.VISIBLE else View.GONE
@@ -1276,6 +1307,79 @@ class MainActivity : BaseActivity() {
             historyList.addView(reminderCard(r, history = true), lp(bottom = 12f))
         }
         updateCountdownRing()
+    }
+
+    // ---------------------------------------------------------------- reminder colours
+
+    private fun reminderColor(reminder: Reminder): Int =
+        ReminderColors.colorForSlot(reminder.colorSlot, palette.isLight)
+
+    /** Round chip in the reminder's colour with its number, so colour is never the only cue. */
+    private fun colorChip(reminder: Reminder): TextView {
+        val color = reminderColor(reminder)
+        return TextView(this).apply {
+            text = ReminderColors.displayNumber(reminder.colorSlot).toString()
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            typeface = Ui.typeface(true, settings.clearFont)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 1.05f)
+            setTextColor(if (palette.isLight) Color.WHITE else palette.bg)
+            background = Ui.oval(this@MainActivity, color, 2f, color)
+            contentDescription = s(R.string.list_reminderNumber, ReminderColors.displayNumber(reminder.colorSlot).toString())
+        }
+    }
+
+    /** "2 active" badge plus one numbered dot per running reminder, next to the knob. */
+    private fun renderActiveMarker(active: List<Reminder>) {
+        if (!::activeMarker.isInitialized) return
+        activeMarker.removeAllViews()
+        val show = active.size >= 2
+        activeMarker.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            activeMarker.background = glassCard(100f, palette.glassBorder, strokeDp = 2f)
+            for (r in active.sortedBy { it.colorSlot }) {
+                val dot = colorChip(r)
+                activeMarker.addView(dot, LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { marginEnd = dp(8f) })
+            }
+            val label = tv(s(R.string.list_activeCount, active.size.toString()), 1.15f, true, palette.ink, Gravity.START).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(6f)
+                }
+            }
+            activeMarker.addView(label)
+            activeMarker.contentDescription = label.text
+        }
+        if (::draftNote.isInitialized) {
+            val note = KnobPolicy.showDraftNote(reminders, System.currentTimeMillis())
+            draftNote.visibility = if (note) View.VISIBLE else View.GONE
+            draftNote.text = if (note) s(R.string.composer_draftNote) else ""
+        }
+    }
+
+    private fun confirmCancel(reminder: Reminder) {
+        val content = dialogCard(borderColor = reminderColor(reminder))
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(colorChip(reminder), LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(12f) })
+        head.addView(tv(s(R.string.cancel_title), 1.3f, true, palette.ink, Gravity.START).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        content.addView(head)
+        content.addView(tv(s(R.string.cancel_body, reminder.task), 1.05f, false, palette.inkSoft, Gravity.START).apply {
+            layoutParams = lp(top = 12f)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        })
+        val dialog = cardDialog(content)
+        val keep = hugeButton(s(R.string.cancel_keep), Btn.PRIMARY) { dialog.dismiss() }
+        content.addView(keep, lp(top = 20f))
+        val yes = hugeButton("✕  " + s(R.string.cancel_confirm), Btn.DANGER_OUTLINE) {
+            dialog.dismiss()
+            handleAction("delete", reminder)
+        }
+        content.addView(yes, lp(top = 12f))
+        dialog.show()
     }
 
     private fun handleAction(action: String, reminder: Reminder) {
@@ -1319,7 +1423,13 @@ class MainActivity : BaseActivity() {
      */
     private fun updateCountdownRing(now: Long = System.currentTimeMillis()) {
         if (!::knob.isInitialized) return
-        val next = activeReminders(reminders).firstOrNull { !it.fired }
+        // Knob protection: the knob ring always shows the draft for the next reminder,
+        // never a running countdown, so turning the knob cannot make a countdown look stopped.
+        val next = if (KnobPolicy.knobShowsRunningCountdown()) activeReminders(reminders).firstOrNull { !it.fired } else null
+        if (::draftNote.isInitialized) {
+            val note = KnobPolicy.showDraftNote(reminders, now)
+            if ((draftNote.visibility == View.VISIBLE) != note) renderActiveMarker(activeReminders(reminders))
+        }
         if (next == null) {
             if (knob.countdownActive) {
                 knob.countdownActive = false
@@ -1454,7 +1564,7 @@ class MainActivity : BaseActivity() {
             audioSeconds = savedAudioSeconds,
             durationSelectedBy = if (settings.knobEnabled) "user" else "default",
         )
-        reminders.add(reminder)
+        reminders.add(reminder.copy(colorSlot = ReminderColors.nextSlot(reminders)))
         store.saveReminders(reminders)
         ReminderScheduler.schedule(this, reminder)
 

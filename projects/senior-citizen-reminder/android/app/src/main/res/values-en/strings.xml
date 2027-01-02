@@ -9,6 +9,7 @@
     <string name="app_name">Nseet</string>
     <string name="app_tagline">Remember what matters</string>
     <string name="btn_camera">Record video</string>
+    <string name="btn_cancelReminder">Cancel</string>
     <string name="btn_delete">Delete</string>
     <string name="btn_done">Done</string>
     <string name="btn_mic">Speak task</string>
@@ -33,6 +34,10 @@
     <string name="camera_stop">Stop recording</string>
     <string name="camera_title">Record a video reminder</string>
     <string name="camera_use">Use this video</string>
+    <string name="cancel_body">%1$s will be cancelled and will not remind you.</string>
+    <string name="cancel_confirm">Yes, cancel it</string>
+    <string name="cancel_keep">Keep it</string>
+    <string name="cancel_title">Cancel this reminder?</string>
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_close">Close</string>
@@ -43,6 +48,7 @@
     <string name="composer_cameraStarting">Opening the camera…</string>
     <string name="composer_cameraUnsupported">The camera is not available here. You can continue without video.</string>
     <string name="composer_decrease">Less time</string>
+    <string name="composer_draftNote">Setting a new reminder. The running ones keep counting down.</string>
     <string name="composer_durationFromSpeech">Duration set to %1$s from what you said.</string>
     <string name="composer_durationLabel">How long will it take?</string>
     <string name="composer_holdToRecord">Hold the microphone to record a voice note</string>
@@ -71,6 +77,7 @@
     <string name="home_subtitle">Hold to record, or film it — then set the time.</string>
     <string name="home_title">What are you doing?</string>
     <string name="list_active">Reminders</string>
+    <string name="list_activeCount">%1$s active</string>
     <string name="list_completed">Completed</string>
     <string name="list_dueNow">Time to check!</string>
     <string name="list_empty">No reminders yet.</string>
@@ -81,6 +88,7 @@
     <string name="list_noHistory">Nothing finished yet.</string>
     <string name="list_noVideo">No video</string>
     <string name="list_remaining">%1$s left</string>
+    <string name="list_reminderNumber">Reminder number %1$s</string>
     <string name="list_today">Today</string>
     <string name="settings_biggerButtons">Bigger buttons</string>
     <string name="settings_biggerButtonsHint">Makes every button easier to hit.</string>

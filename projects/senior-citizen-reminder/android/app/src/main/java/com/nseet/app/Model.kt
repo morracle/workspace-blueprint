@@ -255,6 +255,8 @@ data class Reminder(
     val fired: Boolean = false,
     val completedAt: Long = 0L,
     val snoozedCount: Int = 0,
+    /** Colour slot among active reminders (see ReminderColors); -1 = not assigned yet. */
+    val colorSlot: Int = ReminderColors.NO_SLOT,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -274,6 +276,7 @@ data class Reminder(
         put("fired", fired)
         put("completedAt", completedAt)
         put("snoozedCount", snoozedCount)
+        put("colorSlot", colorSlot)
     }
 
     companion object {
@@ -299,6 +302,7 @@ data class Reminder(
                 fired = o.optBoolean("fired", false),
                 completedAt = o.optLong("completedAt", 0L),
                 snoozedCount = o.optInt("snoozedCount", 0),
+                colorSlot = o.optInt("colorSlot", ReminderColors.NO_SLOT),
             )
         }
     }
@@ -365,7 +369,7 @@ class Store(context: Context) {
             }
         } catch (_: Exception) {
         }
-        return out
+        return ArrayList(ReminderColors.assignMissingSlots(out))
     }
 
     fun saveReminders(list: List<Reminder>) {
