@@ -135,6 +135,11 @@ data class Settings(
     val voiceAnimation: String = "jelly",
     /** Knob tick sound: woody (default), glassy, or off. A saved "soft" loads as woody. */
     val knobSound: String = "woody",
+    /** Caregiver alert (off by default): flag a fired reminder that is not acknowledged (delivery method coming later; nothing is sent yet). */
+    val caregiverEnabled: Boolean = false,
+    val caregiverPhone: String = "",
+    /** Minutes after a reminder fires before the caregiver is alerted: 5, 10 or 15. */
+    val caregiverDelayMin: Int = 10,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("lang", lang)
@@ -155,6 +160,9 @@ data class Settings(
         put("feedbackMode", feedbackMode)
         put("voiceAnimation", voiceAnimation)
         put("knobSound", knobSound)
+        put("caregiverEnabled", caregiverEnabled)
+        put("caregiverPhone", caregiverPhone)
+        put("caregiverDelayMin", caregiverDelayMin)
     }
 
     /** Returns new settings with one key changed (or unchanged if the value is invalid). */
@@ -177,6 +185,9 @@ data class Settings(
         "voiceEnabled" -> if (value is Boolean) copy(voiceEnabled = value) else this
         "videoEnabled" -> if (value is Boolean) copy(videoEnabled = value) else this
         "knobEnabled" -> if (value is Boolean) copy(knobEnabled = value) else this
+        "caregiverEnabled" -> if (value is Boolean) copy(caregiverEnabled = value) else this
+        "caregiverPhone" -> if (value is String) copy(caregiverPhone = value.filter { it.isDigit() || it == '+' }.take(20)) else this
+        "caregiverDelayMin" -> (if (value is Number) value.toInt() else value.toString().toIntOrNull())?.takeIf { it in listOf(5, 10, 15) }?.let { copy(caregiverDelayMin = it) } ?: this
         else -> this
     }
 
@@ -195,6 +206,7 @@ data class Settings(
         "voiceEnabled" -> voiceEnabled
         "videoEnabled" -> videoEnabled
         "knobEnabled" -> knobEnabled
+        "caregiverEnabled" -> caregiverEnabled
         else -> false
     }
 
@@ -223,6 +235,7 @@ data class Settings(
             for (key in listOf(
                 "highContrast", "clearFont", "moreSpacing", "biggerButtons", "reduceMotion",
                 "vibrateOnTap", "readAloud", "voiceEnabled", "videoEnabled", "knobEnabled",
+                "caregiverEnabled",
             )) {
                 if (raw.has(key) && raw.opt(key) is Boolean) s = s.update(key, raw.optBoolean(key))
             }
@@ -230,6 +243,8 @@ data class Settings(
                 val d = raw.optInt("defaultDuration", 30)
                 s = s.update("defaultDuration", d)
             }
+            if (raw.has("caregiverPhone")) s = s.update("caregiverPhone", raw.optString("caregiverPhone", ""))
+            if (raw.has("caregiverDelayMin")) s = s.update("caregiverDelayMin", raw.optInt("caregiverDelayMin", 10))
             return s
         }
     }

@@ -76,7 +76,12 @@ class MainActivity : BaseActivity() {
     private lateinit var durationNumberFull: TextView
     private lateinit var durationOff: TextView
     private lateinit var activeList: LinearLayout
-    private lateinit var activeMarker: LinearLayout
+    private lateinit var activeHeader: TextView
+    private lateinit var newReminderButton: TextView
+    private lateinit var viewNote: TextView
+    /** Id of the running reminder shown on the knob, or null when setting a new one. */
+    private var selectedReminderId: String? = null
+    private var captureWithOutput = false
     private lateinit var draftNote: TextView
     private lateinit var historyList: LinearLayout
     private lateinit var activeEmpty: LinearLayout
@@ -213,12 +218,52 @@ class MainActivity : BaseActivity() {
         }
         reminders = store.loadReminders()
         alarmLaunchId = null
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            // Debug-only test shortcut: "select K" asks the knob to view that reminder.
+            val prefs = getSharedPreferences("nseet", MODE_PRIVATE)
+            val wanted = prefs.getString("nseet.debugSelect.v1", null)
+            if (wanted != null) {
+                prefs.edit().remove("nseet.debugSelect.v1").apply()
+                selectedReminderId = wanted
+            }
+        }
         if (::activeList.isInitialized) renderReminders()
         tickHandler.removeCallbacks(tickRunnable)
         tickHandler.post(tickRunnable)
         // Ask for notifications only once the welcome choice is made, so the system dialog
         // never lands on top of the welcome sheet.
         if (store.welcomeSeen) askNotificationPermissionOnce()
+        if (store.welcomeSeen) askBatteryExemptionOnce()
+    }
+
+    /** One-time, explained prompt to exempt Nseet from battery optimisation (reminders stay on time). */
+    private fun askBatteryExemptionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val prefs = getSharedPreferences("nseet", MODE_PRIVATE)
+        if (prefs.getBoolean("nseet.batteryAsked.v1", false)) return
+        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        prefs.edit().putBoolean("nseet.batteryAsked.v1", true).apply()
+        val c = dialogCard()
+        c.addView(tv(s(R.string.settings_batteryTitle), 1.3f, true, palette.ink, Gravity.CENTER))
+        c.addView(tv(s(R.string.settings_batteryBody), 1.02f, false, palette.inkSoft, Gravity.START).apply { layoutParams = lp(top = 12f) })
+        val d = cardDialog(c)
+        c.addView(hugeButton(s(R.string.settings_batteryAllow), Btn.PRIMARY) {
+            d.dismiss()
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (_: Exception) {
+                }
+            }
+        }, lp(top = 18f))
+        c.addView(hugeButton(s(R.string.settings_batteryLater), Btn.GHOST) { d.dismiss() }, lp(top = 10f))
+        d.show()
     }
 
     override fun onPause() {
@@ -515,20 +560,17 @@ class MainActivity : BaseActivity() {
         card.addView(tv(s(R.string.composer_durationLabel), 1.0f, true, palette.accent, Gravity.START).apply {
             layoutParams = lp(top = 20f, bottom = 6f)
         })
-        // Multi-reminder marker: coloured numbered dots + "N active", shown when 2+ run.
-        activeMarker = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
-            layoutParams = lp(top = 4f, bottom = 8f)
-        }
-        card.addView(activeMarker)
         draftNote = tv("", 0.95f, true, palette.inkSoft, Gravity.START).apply {
             visibility = View.GONE
             layoutParams = lp(bottom = 6f)
         }
         card.addView(draftNote)
+        // Shown while the knob is viewing a running reminder (tap on its card).
+        viewNote = tv("", 0.95f, true, palette.inkSoft, Gravity.START).apply {
+            visibility = View.GONE
+            layoutParams = lp(bottom = 6f)
+        }
+        card.addView(viewNote)
 
         durationControls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -553,8 +595,16 @@ class MainActivity : BaseActivity() {
                 updateDurationUi()
             }
             onDetent = { m, _, atEnd -> knobSound?.detent(settings, m, atEnd) }
+            onTurnWhileViewing = { leaveViewing() }
+            reduceMotion = settings.reduceMotion
+            animatorScale = RingMotion.animatorScale(this@MainActivity)
         }
         knobWrap.addView(knob)
+        newReminderButton = hugeButton(s(R.string.composer_newReminder), Btn.GLASS) { leaveViewing() }.apply {
+            visibility = View.GONE
+            layoutParams = lp(top = 12f)
+        }
+        knobWrap.addView(newReminderButton)
 
         steppers = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -598,6 +648,11 @@ class MainActivity : BaseActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 if (updatingNumberInput) return
+                if (selectedReminderId != null) {
+                    // View only: typing a duration goes back to setting a new reminder.
+                    leaveViewing()
+                    return
+                }
                 val value = s?.toString()?.toIntOrNull() ?: return
                 knobMinutes = clampMinutes(value)
                 knob.minutes = knobMinutes
@@ -634,10 +689,10 @@ class MainActivity : BaseActivity() {
         card.addView(save, lp(top = 20f))
 
         // ---- lists
-        col.addView(tv(s(R.string.list_active), 1.3f, true, palette.ink, Gravity.START).apply {
+        activeHeader = tv(s(R.string.list_active), 1.3f, true, palette.ink, Gravity.START).apply {
             layoutParams = lp(top = 26f, bottom = 8f)
-
-        })
+        }
+        col.addView(activeHeader)
         activeEmpty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = glassCard(22f, palette.glassBorderSoft, strokeDp = 1.5f)
@@ -705,6 +760,11 @@ class MainActivity : BaseActivity() {
     // ---------------------------------------------------------------- duration & knob
 
     private fun setKnobMinutes(minutes: Int) {
+        if (selectedReminderId != null) {
+            // View only: the steppers return to setting a new reminder, nothing else changes.
+            leaveViewing()
+            return
+        }
         val before = knobMinutes
         knobMinutes = clampMinutes(minutes)
         knob.minutes = knobMinutes
@@ -1081,9 +1141,20 @@ class MainActivity : BaseActivity() {
         stopSpeaking()
         // Camera button press: vibration only; the soft click (TapSound) is the tap sound.
         hapticOneShot(sound = false)
+        // Give the camera a writable content Uri owned by Nseet. Without EXTRA_OUTPUT the
+        // emulator camera fails with "No valid video file descriptor".
+        val captureUri = Uri.parse(CaptureProvider.URI)
+        try {
+            store.pendingVideoFile().delete()
+        } catch (_: Exception) {
+        }
+        captureWithOutput = true
         val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
             putExtra(MediaStore.EXTRA_DURATION_LIMIT, MAX_VIDEO_SECONDS)
             putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0)
+            putExtra(MediaStore.EXTRA_OUTPUT, captureUri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = android.content.ClipData.newRawUri("video", captureUri)
         }
         try {
             @Suppress("DEPRECATION")
@@ -1109,9 +1180,24 @@ class MainActivity : BaseActivity() {
             // Soft click + vibration (helper respects chime_only).
             hapticOneShot(control = FeedbackPolicy.Control.VIDEO_RECORDED)
         }
-        val uri: Uri = data?.data ?: return
+        val pending = store.pendingVideoFile()
+        val uri: Uri? = data?.data
+        if (captureWithOutput && pending.exists() && pending.length() > 0L) {
+            // The camera wrote straight into our pending file through CaptureProvider.
+            captureWithOutput = false
+            pendingVideoSeconds = readVideoSeconds(pending)
+            pendingVideo = true
+            renderVideoChip()
+            applyHint("", "")
+            AppLog.i("Camera", "recorded video via EXTRA_OUTPUT, " + pending.length() + " bytes")
+            return
+        }
+        captureWithOutput = false
+        if (uri == null) {
+            AppLog.w("Camera", "camera returned no video")
+            return
+        }
         try {
-            val pending = store.pendingVideoFile()
             if (pending.exists()) pending.delete()
             val input = contentResolver.openInputStream(uri) ?: throw IOException("no video stream")
             input.use { src ->
@@ -1212,10 +1298,30 @@ class MainActivity : BaseActivity() {
         val due = !history && remainingFor(reminder, System.currentTimeMillis()).expired
         val reminderColor = reminderColor(reminder)
         val border = if (history) palette.glassBorder else reminderColor
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val selected = !history && reminder.id == selectedReminderId
+        val card: LinearLayout = (if (history) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else ReminderCardLayout(this)).apply {
             background = glassCard(22f, border, strokeDp = if (history) 2f else 4f)
             setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
+        }
+        if (!history) {
+            // Full-colour ring in the reminder's colour, with the rotating hue.
+            val rim = ReminderRimDrawable(density, 22f, reminderColor, palette.isLight).apply {
+                strokeDp = if (selected) 9f else 5f
+                reduceMotion = settings.reduceMotion
+                animatorScale = RingMotion.animatorScale(this@MainActivity)
+            }
+            card.foreground = rim
+            (card as ReminderCardLayout).rim = rim
+            // Tapping a running reminder shows it on the knob. The app-wide soft click plays as usual.
+            card.isClickable = true
+            card.isFocusable = true
+            card.setOnClickListener { onReminderCardTapped(reminder) }
+            card.contentDescription = s(R.string.list_showOnDial, reminder.task)
+            if (selected) {
+                // Lift the selected card.
+                card.elevation = dp(10f).toFloat()
+                card.translationZ = dp(4f).toFloat()
+            }
         }
 
         val top = LinearLayout(this).apply {
@@ -1275,7 +1381,7 @@ class MainActivity : BaseActivity() {
             actions.addView(actionButton(s(R.string.btn_playVoice), Btn.GLASS) { playVoiceNote(reminder) })
         }
         if (history) {
-            actions.addView(actionButton(s(R.string.btn_delete), Btn.DANGER_OUTLINE) { handleAction("delete", reminder) })
+            actions.addView(actionButton(s(R.string.btn_delete), Btn.DANGER_OUTLINE) { confirmDelete(reminder) })
         } else {
             // Running reminders: a clear X cancel that always asks first.
             actions.addView(actionButton("✕  " + s(R.string.btn_cancelReminder), Btn.DANGER_OUTLINE) { confirmCancel(reminder) })
@@ -1296,10 +1402,12 @@ class MainActivity : BaseActivity() {
         activeList.removeAllViews()
         badgeUpdaters.clear()
         activeEmpty.visibility = if (active.isEmpty()) View.VISIBLE else View.GONE
+        selectedReminderId = KnobSelection.reconcile(selectedReminderId, reminders)
         for (r in active) {
             activeList.addView(reminderCard(r, history = false), lp(bottom = 12f))
         }
-        renderActiveMarker(active)
+        renderActiveHeader(active)
+        renderKnobMode()
 
         historyList.removeAllViews()
         historyEmpty.visibility = if (history.isEmpty()) View.VISIBLE else View.GONE
@@ -1329,27 +1437,46 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    /** "2 active" badge plus one numbered dot per running reminder, next to the knob. */
-    private fun renderActiveMarker(active: List<Reminder>) {
-        if (!::activeMarker.isInitialized) return
-        activeMarker.removeAllViews()
-        val show = active.size >= 2
-        activeMarker.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) {
-            activeMarker.background = glassCard(100f, palette.glassBorder, strokeDp = 2f)
-            for (r in active.sortedBy { it.colorSlot }) {
-                val dot = colorChip(r)
-                activeMarker.addView(dot, LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { marginEnd = dp(8f) })
-            }
-            val label = tv(s(R.string.list_activeCount, active.size.toString()), 1.15f, true, palette.ink, Gravity.START).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginStart = dp(6f)
-                }
-            }
-            activeMarker.addView(label)
-            activeMarker.contentDescription = label.text
+    /**
+     * The coloured-dots "N active" pill above the dial was removed (redundant with the
+     * cards). The list header below keeps a plain count when two or more run.
+     */
+    private fun renderActiveHeader(active: List<Reminder>) {
+        if (!::activeHeader.isInitialized) return
+        val text = if (active.size >= 2) {
+            s(R.string.list_active) + " · " + s(R.string.list_activeCount, active.size.toString())
+        } else {
+            s(R.string.list_active)
         }
-        if (::draftNote.isInitialized) {
+        if (activeHeader.text.toString() != text) activeHeader.text = text
+    }
+
+    private fun onReminderCardTapped(reminder: Reminder) {
+        selectedReminderId = KnobSelection.tap(selectedReminderId, reminder.id)
+        renderReminders()
+        updateCountdownRing()
+    }
+
+    /** Back to setting a new reminder (turn, steppers, re-tap, or "New reminder"). */
+    private fun leaveViewing() {
+        if (selectedReminderId == null) return
+        selectedReminderId = KnobSelection.afterKnobTurn(selectedReminderId)
+        renderReminders()
+        updateCountdownRing()
+        updateDurationUi()
+    }
+
+    /** Updates the note, the "New reminder" button and the draft note for the current knob mode. */
+    private fun renderKnobMode() {
+        if (!::viewNote.isInitialized) return
+        val viewed = KnobSelection.selected(selectedReminderId, reminders)
+        val viewing = viewed != null
+        viewNote.visibility = if (viewing) View.VISIBLE else View.GONE
+        newReminderButton.visibility = if (viewing) View.VISIBLE else View.GONE
+        if (viewing && viewed != null) {
+            viewNote.text = s(R.string.composer_viewingNote, viewed.task)
+            draftNote.visibility = View.GONE
+        } else {
             val note = KnobPolicy.showDraftNote(reminders, System.currentTimeMillis())
             draftNote.visibility = if (note) View.VISIBLE else View.GONE
             draftNote.text = if (note) s(R.string.composer_draftNote) else ""
@@ -1374,15 +1501,63 @@ class MainActivity : BaseActivity() {
         val dialog = cardDialog(content)
         val keep = hugeButton(s(R.string.cancel_keep), Btn.PRIMARY) { dialog.dismiss() }
         content.addView(keep, lp(top = 20f))
+        val wantsMedia = addMediaOption(content, reminder)
         val yes = hugeButton("✕  " + s(R.string.cancel_confirm), Btn.DANGER_OUTLINE) {
             dialog.dismiss()
-            handleAction("delete", reminder)
+            handleAction("delete", reminder, wantsMedia())
         }
         content.addView(yes, lp(top = 12f))
         dialog.show()
     }
 
-    private fun handleAction(action: String, reminder: Reminder) {
+    /** Finished reminder: confirm delete, with the optional recording removal. */
+    private fun confirmDelete(reminder: Reminder) {
+        if (!reminder.hasVideo && !reminder.hasAudio) {
+            handleAction("delete", reminder)
+            return
+        }
+        val content = dialogCard(borderColor = palette.glassBorder)
+        content.addView(tv(s(R.string.delete_title), 1.3f, true, palette.ink, Gravity.START))
+        content.addView(tv(reminder.task, 1.05f, false, palette.inkSoft, Gravity.START).apply {
+            layoutParams = lp(top = 12f)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        })
+        val wantsMedia = addMediaOption(content, reminder)
+        val dialog = cardDialog(content)
+        content.addView(hugeButton(s(R.string.cancel_keep), Btn.PRIMARY) { dialog.dismiss() }, lp(top = 20f))
+        content.addView(hugeButton(s(R.string.btn_delete), Btn.DANGER_OUTLINE) {
+            dialog.dismiss()
+            handleAction("delete", reminder, wantsMedia())
+        }, lp(top = 12f))
+        dialog.show()
+    }
+
+    /**
+     * Checkbox "Also delete the recording from the phone", off by default.
+     * Only shown when the reminder has a video or voice recording. Returns a reader of its state.
+     */
+    private fun addMediaOption(content: LinearLayout, reminder: Reminder): () -> Boolean {
+        if (!reminder.hasVideo && !reminder.hasAudio) return { false }
+        var checked = false
+        val box = tv("☐  " + s(R.string.delete_mediaOption), 1.02f, true, palette.ink, Gravity.START).apply {
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(56f)
+            setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
+            background = glassCard(18f, palette.glassBorder, strokeDp = 2f)
+            layoutParams = lp(top = 16f)
+            contentDescription = s(R.string.delete_mediaOption)
+        }
+        box.setOnClickListener {
+            checked = !checked
+            box.text = (if (checked) "☑  " else "☐  ") + s(R.string.delete_mediaOption)
+            box.contentDescription = s(R.string.delete_mediaOption) + (if (checked) " ✓" else "")
+        }
+        content.addView(box)
+        return { checked }
+    }
+
+    private fun handleAction(action: String, reminder: Reminder, deleteMedia: Boolean = false) {
         when (action) {
             "done" -> {
                 reminders = reminders.map { if (it.id == reminder.id) markDone(it) else it }.toMutableList()
@@ -1396,8 +1571,10 @@ class MainActivity : BaseActivity() {
                 store.saveReminders(reminders)
                 ReminderScheduler.cancel(this, reminder.id)
                 if (previewId == reminder.id) stopVoicePreview()
-                store.deleteVideo(reminder.id)
-                store.deleteAudio(reminder.id)
+                val plan = MediaDeletePolicy.plan(reminder, reminders + reminder, deleteMedia)
+                if (plan.video) store.deleteVideo(reminder.id)
+                if (plan.audio) store.deleteAudio(reminder.id)
+                AppLog.i("NseetMedia", "deleted " + reminder.id + " deleteMedia=" + deleteMedia + " video=" + plan.video + " audio=" + plan.audio)
                 if (alarmLaunchId == reminder.id) alarmLaunchId = null
                 toast(s(R.string.toast_reminderDeleted))
                 renderReminders()
@@ -1421,29 +1598,57 @@ class MainActivity : BaseActivity() {
      * Drives the knob's mint arc after Start: the next pending reminder winds the
      * same line down toward zero until its alarm fires.
      */
+    /**
+     * The dial ring. Normally it shows the draft for the NEXT reminder, in the colour
+     * that reminder will get (knob protection: never a running countdown). When a
+     * card is tapped, it views that running reminder: its colour, its remaining arc
+     * and its remaining time, without letting the knob change it.
+     */
     private fun updateCountdownRing(now: Long = System.currentTimeMillis()) {
         if (!::knob.isInitialized) return
-        // Knob protection: the knob ring always shows the draft for the next reminder,
-        // never a running countdown, so turning the knob cannot make a countdown look stopped.
-        val next = if (KnobPolicy.knobShowsRunningCountdown()) activeReminders(reminders).firstOrNull { !it.fired } else null
-        if (::draftNote.isInitialized) {
-            val note = KnobPolicy.showDraftNote(reminders, now)
-            if ((draftNote.visibility == View.VISIBLE) != note) renderActiveMarker(activeReminders(reminders))
-        }
-        if (next == null) {
-            if (knob.countdownActive) {
-                knob.countdownActive = false
-                knob.countdownFraction = 0f
+        selectedReminderId = KnobSelection.reconcile(selectedReminderId, reminders)
+        val viewed = KnobSelection.selected(selectedReminderId, reminders)
+        val slot = KnobSelection.dialSlot(selectedReminderId, reminders)
+        knob.ringColor = ReminderColors.colorForSlot(slot, palette.isLight)
+        knob.reduceMotion = settings.reduceMotion
+        knob.animatorScale = RingMotion.animatorScale(this)
+        if (viewed == null) {
+            if (knob.viewing) {
+                knob.viewing = false
+                knob.minutes = knobMinutes
             }
+            // Knob protection: the knob ring always shows the draft for the next reminder.
+            val next = if (KnobPolicy.knobShowsRunningCountdown()) activeReminders(reminders).firstOrNull { !it.fired } else null
+            if (next == null) {
+                if (knob.countdownActive) {
+                    knob.countdownActive = false
+                    knob.countdownFraction = 0f
+                }
+            } else {
+                val total = (next.dueAt - next.createdAt).coerceAtLeast(1L)
+                val span = minOf(total, next.minutes * 60_000L).coerceAtLeast(1L)
+                val remaining = ((next.dueAt - now).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+                knob.countdownActive = true
+                knob.countdownFraction = remaining
+            }
+            renderKnobMode()
             return
         }
-        val total = (next.dueAt - next.createdAt).coerceAtLeast(1L)
-        // Snoozing moves dueAt without touching createdAt; cap the window at the
-        // reminder's configured span so the arc restarts full after a snooze.
-        val span = minOf(total, next.minutes * 60_000L).coerceAtLeast(1L)
-        val remaining = ((next.dueAt - now).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+        knob.viewing = true
         knob.countdownActive = true
-        knob.countdownFraction = remaining
+        knob.countdownFraction = KnobSelection.remainingFraction(viewed, now)
+        val leftMs = (viewed.dueAt - now).coerceAtLeast(0L)
+        if (leftMs < 60_000L) {
+            knob.viewMain = ((leftMs + 999L) / 1000L).toString()
+            knob.viewUnit = s(R.string.composer_secondsUnit)
+        } else {
+            val mins = ((leftMs + 59_999L) / 60_000L).toInt()
+            knob.viewMain = mins.toString()
+            knob.viewUnit = if (lang == "ar") "دقيقة" else "min"
+        }
+        knob.viewOf = s(R.string.composer_ofDuration, formatDuration(viewed.minutes, lang))
+        knob.contentDescription = viewed.task + ", " + knob.viewMain + " " + knob.viewUnit + ", " + knob.viewOf
+        renderKnobMode()
     }
 
     private fun playVoiceNote(reminder: Reminder) {
@@ -1503,7 +1708,10 @@ class MainActivity : BaseActivity() {
 
     private fun saveReminder() {
         stopSpeaking()
-        val task = s(R.string.task_autoNumber, store.nextTaskNumber().toString())
+        // Default name follows the active set: lowest number no active reminder uses,
+        // lined up with the colour slot (Reminder 1 = mint, Reminder 2 = gold, ...).
+        val newSlot = ReminderColors.nextSlot(reminders)
+        val task = s(R.string.task_autoNumber, DefaultNames.numberForNew(reminders).toString())
         val minutes = settings.effectiveMinutes(knobMinutes)
         val now = System.currentTimeMillis()
         val id = store.newId(now)
@@ -1564,7 +1772,8 @@ class MainActivity : BaseActivity() {
             audioSeconds = savedAudioSeconds,
             durationSelectedBy = if (settings.knobEnabled) "user" else "default",
         )
-        reminders.add(reminder.copy(colorSlot = ReminderColors.nextSlot(reminders)))
+        reminders.add(reminder.copy(colorSlot = newSlot))
+        selectedReminderId = null
         store.saveReminders(reminders)
         ReminderScheduler.schedule(this, reminder)
 

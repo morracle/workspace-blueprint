@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -161,7 +162,15 @@ class SettingsActivity : BaseActivity() {
             }
             col.addView(card, lp(top = 4f))
         }
+        col.addView(tv(s(R.string.settings_group_caregiver), 0.95f, true, palette.accent, Gravity.START).apply {
+            layoutParams = lp(top = 22f, bottom = 8f, start = 6f, end = 6f)
+        })
+        val cg = card(radiusDp = 22f, borderColor = palette.glassBorder)
+        cg.addView(toggleRow(RowDef.Toggle("caregiverEnabled", R.string.settings_caregiver, R.string.settings_caregiverHint)))
+        cg.addView(choiceRow(RowDef.Choice("caregiverDelayMin", R.string.settings_caregiverDelay, options = listOf("5", "10", "15"), numeric = false, labelPrefix = "caregiverDelay")))
+        col.addView(cg, lp(top = 4f))
     }
+
 
     private fun toggleRow(row: RowDef.Toggle): View {
         val wrap = LinearLayout(this).apply {
@@ -254,6 +263,7 @@ class SettingsActivity : BaseActivity() {
     }
 
     private fun currentValue(row: RowDef.Choice): String = when {
+        row.key == "caregiverDelayMin" -> settings.caregiverDelayMin.toString()
         row.numeric -> settings.defaultDuration.toString()
         row.key == "lang" -> settings.lang
         row.key == "mode" -> settings.mode
@@ -265,7 +275,9 @@ class SettingsActivity : BaseActivity() {
         else -> ""
     }
 
-    private fun optionText(row: RowDef.Choice, option: String): String = if (row.numeric) {
+    private fun optionText(row: RowDef.Choice, option: String): String = if (row.key == "caregiverDelayMin") {
+        s(R.string.settings_caregiverMinutes, option)
+    } else if (row.numeric) {
         formatDuration(option.toInt(), lang)
     } else {
         s(optionLabel(row.key, row.labelPrefix, option))

@@ -59,6 +59,21 @@ object ReminderScheduler {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = pendingIntent(context, reminder.id)
         val triggerAt = maxOf(reminder.dueAt, System.currentTimeMillis() + 100L)
+        // setAlarmClock: exact, fires in Doze, survives reboot re-arming, and is exempt
+        // from the Android 12+ exact-alarm permission. Falls back if the platform refuses.
+        try {
+            val show = PendingIntent.getActivity(
+                context,
+                reminder.id.hashCode(),
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, show), pi)
+            AppLog.i("NseetAlarm", "scheduled " + reminder.id + " with setAlarmClock at " + triggerAt)
+            return
+        } catch (e: Exception) {
+            AppLog.w("NseetAlarm", "setAlarmClock failed, falling back", e)
+        }
         try {
             if (canScheduleExact(context)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
@@ -173,6 +188,8 @@ class ReminderReceiver : BroadcastReceiver() {
         store.saveReminders(reminders.map { if (it.id == id) updated else it })
 
         ReminderScheduler.notifyDue(context, updated)
+        AppLog.i("NseetAlarm", "reminder due: " + id + " at " + now)
+        CaregiverAlert.onFired(context, updated)
         // Also try to open the alarm screen directly (works when the app is in the foreground
         // or the OS allows it; the full-screen notification covers the lock-screen case).
         try {
@@ -190,7 +207,14 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            -> ReminderScheduler.rescheduleAll(context)
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            -> try {
+                ReminderScheduler.rescheduleAll(context)
+                AppLog.i("NseetAlarm", "re-armed reminders after " + intent.action)
+            } catch (e: Exception) {
+                // Before first unlock credential-protected storage is unavailable; BOOT_COMPLETED follows.
+                AppLog.w("NseetAlarm", "re-arm skipped for " + intent.action, e)
+            }
         }
     }
 }

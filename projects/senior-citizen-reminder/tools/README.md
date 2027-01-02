@@ -112,3 +112,56 @@ If a terminal was opened before setup finished, run `. .\tools\android-env.ps1` 
 - **A. Separate test build per change:** each fix gets its own quick build, test run and APK on the download page. Use it when you want to try each change on the phone as it lands.
 - **B. Continuous build-to-fix (main, recommended):** the bot keeps fixing and re-testing internally (`verify.ps1 -Fast` in between, full gate at the end) without publishing in-between builds, and only one final clean build goes to the download page once every known issue is fixed.
 
+
+
+## Smoke test (emulator)
+
+```
+powershell -ExecutionPolicy Bypass -File tools\smoke.ps1
+```
+
+Installs the debug APK on emulator-5554, launches Nseet, and opens home, three running reminders, a selected reminder card, Settings, the alarm screen and playback (if a recording exists) through the debug-only shortcuts, so nothing has to be scrolled. It saves screenshots under `%TEMP%\nseet-smoke` and exits 1 if logcat shows a FATAL exception, an ANR in com.nseet.app, or the camera "No valid video file descriptor" error.
+
+## Debug-only test shortcuts
+
+These exist only in debug builds (`android/app/src/debug`). They are not in a release build. Wrapper:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\dev-shortcuts.ps1 <command> [value]
+```
+
+| Command | What it does |
+|---|---|
+| `home` | Open the home screen |
+| `settings` | Open Settings |
+| `alarm` | Open the alarm screen |
+| `playback` | Open playback for a recording, if one exists |
+| `create 5,10,15` | Create reminders with those durations in minutes (debug allows 1 minute) |
+| `clear` | Clear all reminders |
+| `lang ar` or `lang en` | Set the app language |
+| `select 2` | Show reminder 2 (1-based, by due time) on the knob |
+
+Raw form: `adb -s emulator-5554 shell am broadcast -n com.nseet.app/.DebugReceiver -a com.nseet.app.DEBUG --es cmd create --es durations "5,10,15"`. On Android 14 and later, a shortcut that opens a screen is blocked if Nseet is not already in the foreground, so launch the app first.
+
+## Install on the phone over Wi-Fi
+
+```
+powershell -ExecutionPolicy Bypass -File tools\phone-install.ps1
+```
+
+If `adb devices` lists a phone as an ip:port device, the script runs `adb -s <ip:port> install -r` with the latest debug APK. If no phone is connected, it prints one line and exits 0.
+
+One-time setup on the phone: turn on Developer options, open Wireless debugging, tap "Pair device with pairing code", then:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\phone-install.ps1 -Pair -PairAddress <ip:pairing-port> -Code <6 digits> -ConnectAddress <ip:port>
+```
+
+The pairing code and addresses are not stored.
+
+## 2-minute phone check
+
+1. Sounds: turn the knob and listen for the step sound; start a reminder and hear the confirmation.
+2. Knob: set a time, then tap a running reminder card and check the knob shows that reminder in its colour. Tap "New reminder" to go back.
+3. Short reminder: start the shortest reminder and wait for it to ring, with the screen off.
+4. Video: record a short video from "Record video", start the reminder, then tap "Watch video" and check it plays, centred.

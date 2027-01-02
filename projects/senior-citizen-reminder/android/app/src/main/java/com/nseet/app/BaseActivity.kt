@@ -355,15 +355,27 @@ abstract class BaseActivity : Activity() {
             })
         } else {
             val h = (resources.displayMetrics.widthPixels * 0.58f).toInt().coerceAtMost(dp(300f))
-            video = VideoView(this).apply {
+            video = object : VideoView(this@BaseActivity) {
+                // Keep the video's aspect ratio and centre it in the dialog.
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val w = MeasureSpec.getSize(widthMeasureSpec)
+                    setMeasuredDimension(w, MeasureSpec.getSize(heightMeasureSpec))
+                }
+            }.apply {
+                layoutParams = lp(h = h, top = 14f, bottom = 14f)
+
                 // A SurfaceView draws behind the window. An opaque background on the view is
                 // painted over that hole, which hid the picture (black screen, sound only).
                 // No background here, and media-overlay order keeps it above the dialog window
                 // but below the dialog's own views.
                 setZOrderMediaOverlay(true)
-                layoutParams = lp(h = h, top = 14f, bottom = 14f)
             }
-            card.addView(video)
+            val frame = FrameLayout(this).apply {
+                layoutParams = lp(top = 14f, bottom = 14f)
+            }
+            video.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.CENTER)
+            frame.addView(video)
+            card.addView(frame)
         }
         val dialog = cardDialog(card)
         val close = button(s(R.string.video_close), Btn.PRIMARY) { dialog.dismiss() }
@@ -459,24 +471,36 @@ abstract class BaseActivity : Activity() {
             tts = TextToSpeech(applicationContext) { status ->
                 ttsReady = status == TextToSpeech.SUCCESS
                 if (ttsReady) {
-                    try {
-                        tts?.setLanguage(if (settings.lang == "ar") Locale("ar") else Locale.US)
-                    } catch (_: Exception) {
-                    }
+                    applySpeechLanguage()
+                    val langOk = applySpeechLanguage()
                     pendingSpeech?.let { say ->
-                        tts?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "nseet")
+                        if (langOk) tts?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "nseet")
                         pendingSpeech = null
                     }
                 }
             }
         } else if (ttsReady) {
             try {
-                tts?.setLanguage(if (settings.lang == "ar") Locale("ar") else Locale.US)
+                if (!applySpeechLanguage()) {
+                    pendingSpeech = null
+                    return
+                }
                 tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nseet")
                 pendingSpeech = null
             } catch (_: Exception) {
             }
         }
+    }
+
+    /** Use the app language; if that voice is missing, stay quiet instead of speaking another language. */
+    private fun applySpeechLanguage(): Boolean = try {
+        val locale = if (settings.lang == "ar") Locale("ar") else Locale.US
+        val result = tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+        val ok = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+        if (!ok) AppLog.i("NseetTTS", "language " + settings.lang + " unavailable; not speaking")
+        ok
+    } catch (_: Exception) {
+        false
     }
 
     fun readAloud(text: String) {

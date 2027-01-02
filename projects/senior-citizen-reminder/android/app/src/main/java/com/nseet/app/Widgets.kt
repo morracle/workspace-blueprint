@@ -9,6 +9,7 @@ import android.graphics.LinearGradient
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.SystemClock
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.KeyEvent
@@ -106,6 +107,44 @@ class KnobView(context: Context) : View(context) {
             }
         }
 
+    /** Full colour of the dial ring: the slot being set, or the viewed reminder's slot. */
+    var ringColor: Int = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** System animator duration scale; 0 means animations are off. */
+    var animatorScale: Float = 1f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /**
+     * Viewing a running reminder (tap on its card). The knob is then only a view:
+     * the ring shows that reminder's remaining arc, the centre shows its remaining
+     * time, and any turn returns the knob to new-reminder mode without changing
+     * the reminder or the draft.
+     */
+    var viewing: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    var viewMain: String = ""
+    var viewUnit: String = ""
+    var viewOf: String = ""
+
+    /** Called when the user turns the knob (touch, keys, accessibility) while [viewing]. */
+    var onTurnWhileViewing: (() -> Unit)? = null
+
     var voiceActive: Boolean = false
         set(value) {
             if (field != value) {
@@ -156,7 +195,11 @@ class KnobView(context: Context) : View(context) {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = trackW
         paint.strokeCap = Paint.Cap.ROUND
-        paint.color = p.track
+        val ringBase = if (ringColor != 0) ringColor else p.accent
+        // Viewing a running reminder: the whole ring carries its colour (dimmed),
+        // and the remaining part is drawn full strength on top, so the colour
+        // stays visible even when little time is left.
+        paint.color = if (viewing) withAlpha(ringBase, 0.38f) else p.track
         paint.shader = null
         canvas.drawArc(rect, 135f, 270f, false, paint)
 
@@ -177,7 +220,8 @@ class KnobView(context: Context) : View(context) {
         val sweep = if (countdownActive) 270f * countdownFraction else 270f
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = trackW
-        paint.color = p.accent
+        val ring = if (ringColor != 0) ringColor else p.accent
+        paint.color = ring
         paint.style = Paint.Style.STROKE
         paint.shader = null
         if (sweep > 0f) {
@@ -186,6 +230,17 @@ class KnobView(context: Context) : View(context) {
             } else {
                 canvas.drawArc(rect, 135f, sweep, false, paint)
             }
+        }
+
+        // Rotating hue on top: soft lighter band of the ring's own colour travelling around it.
+        // While viewing, it travels around the whole ring; otherwise along the coloured arc.
+        if (viewing || sweep > 0f) {
+            val hueAngle = RingMotion.hueAngle(SystemClock.uptimeMillis(), reduceMotion, animatorScale)
+            paint.shader = hueShader(cx, cy, RingMotion.hueTint(ring, p.isLight), hueAngle)
+            paint.strokeWidth = trackW * 0.8f
+            canvas.drawArc(rect, 135f, if (viewing) 270f else sweep, false, paint)
+            paint.shader = null
+            paint.strokeWidth = trackW
         }
 
         // Dark glass dial face.
@@ -253,12 +308,24 @@ class KnobView(context: Context) : View(context) {
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = Ui.typeface(true, clearFont)
         paint.color = p.ink
-        paint.textSize = dialR * 0.62f
-        val valueBaseline = cy + dialR * 0.10f
-        canvas.drawText(label.main, cx, valueBaseline, paint)
-        paint.color = p.inkSoft
-        paint.textSize = dialR * 0.19f
-        canvas.drawText(label.unit, cx, valueBaseline + dialR * 0.34f, paint)
+        if (viewing) {
+            // Remaining time big, unit under it, original duration smaller below.
+            paint.textSize = dialR * 0.56f
+            val valueBaseline = cy + dialR * 0.04f
+            canvas.drawText(viewMain, cx, valueBaseline, paint)
+            paint.color = p.inkSoft
+            paint.textSize = dialR * 0.18f
+            canvas.drawText(viewUnit, cx, valueBaseline + dialR * 0.27f, paint)
+            paint.textSize = dialR * 0.15f
+            canvas.drawText(viewOf, cx, valueBaseline + dialR * 0.50f, paint)
+        } else {
+            paint.textSize = dialR * 0.62f
+            val valueBaseline = cy + dialR * 0.10f
+            canvas.drawText(label.main, cx, valueBaseline, paint)
+            paint.color = p.inkSoft
+            paint.textSize = dialR * 0.19f
+            canvas.drawText(label.unit, cx, valueBaseline + dialR * 0.34f, paint)
+        }
 
         if (voiceActive && !reduceMotion) {
             val now = System.nanoTime()
@@ -268,7 +335,27 @@ class KnobView(context: Context) : View(context) {
             }
             lastWaterFrameNs = now
             postInvalidateOnAnimation()
+        } else if ((sweep > 0f || viewing) && RingMotion.rotationEnabled(reduceMotion, animatorScale) &&
+            isShown && windowVisibility == VISIBLE && hasWindowFocus()
+        ) {
+            // Keep the hue turning while the dial is on screen and the app is in front.
+            postInvalidateOnAnimation()
         }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) invalidate()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) invalidate()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible) invalidate()
     }
 
     /** Outer mint ring ripples while the microphone is recording. */
@@ -457,6 +544,11 @@ class KnobView(context: Context) : View(context) {
     }
 
     private fun updateFromTouch(event: MotionEvent) {
+        if (viewing) {
+            // View only: a turn leaves viewing mode and never moves the draft or the reminder.
+            onTurnWhileViewing?.invoke()
+            return
+        }
         val dx = event.x - width / 2f
         val dy = event.y - height / 2f
         if (hypot(dx.toDouble(), dy.toDouble()) < dp(18f)) return
@@ -501,6 +593,10 @@ class KnobView(context: Context) : View(context) {
     }
 
     private fun nudge(direction: Int) {
+        if (viewing) {
+            onTurnWhileViewing?.invoke()
+            return
+        }
         val next = clampMinutes(minutes + direction * STEP_MINUTES)
         if (next == minutes) return
         val dir = if (next > minutes) 1 else -1
