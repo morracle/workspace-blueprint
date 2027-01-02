@@ -7,7 +7,7 @@ class RecordingArcPolicyTest {
     private val mintDark = 0xFF6CD9CF.toInt()
     private val mintLight = 0xFF08574C.toInt()
     private val goldDark = 0xFFFFD06A.toInt()
-    private val goldLight = 0xFF6E4800.toInt()
+    private val goldLight = 0xFFB07A00.toInt()
 
     private fun reminder(id: String, slot: Int, status: String = "active") = Reminder(
         id = id,
@@ -37,25 +37,43 @@ class RecordingArcPolicyTest {
         assertEquals(0, RecordingArcPolicy.slot(null, list))
     }
 
-    @Test fun selectedReminder_usesItsOwnColour() {
-        val list = listOf(reminder("a", 0), reminder("b", 1), reminder("c", 2))
-        for (light in listOf(false, true)) {
-            for (r in list) {
-                assertEquals(ReminderColors.colorForSlot(r.colorSlot, light), RecordingArcPolicy.color(r.id, list, light))
-            }
-        }
-        assertEquals(goldDark, RecordingArcPolicy.color("b", list, light = false))
+    @Test fun slot1_whenNothingIsActive() {
+        checkColour(0, null, emptyList(), mintDark, mintLight)
+        checkColour(0, "missing", emptyList(), mintDark, mintLight)
+        checkColour(0, "a", listOf(reminder("a", 0, status = "done")), mintDark, mintLight)
     }
 
-    @Test fun everySlotMatchesTheRingsPalette() {
+    private fun checkColour(slot: Int, selected: String?, list: List<Reminder>, dark: Int, light: Int) {
+        assertEquals(slot, RecordingArcPolicy.slot(selected, list))
+        assertEquals(dark, RecordingArcPolicy.color(selected, list, light = false))
+        assertEquals(light, RecordingArcPolicy.color(selected, list, light = true))
+    }
+
+    @Test fun selectedReminder1_recordingUsesNextFreeSlotColour() {
+        val list = listOf(reminder("a", 0))
+        checkColour(1, "a", list, goldDark, goldLight)
+        val more = listOf(reminder("a", 0), reminder("b", 1))
+        checkColour(2, "a", more, ReminderColors.DARK[2], ReminderColors.LIGHT[2])
+        checkColour(2, "b", more, ReminderColors.DARK[2], ReminderColors.LIGHT[2])
+    }
+
+    @Test fun gapBetweenReminders1And3_usesSlot2Gold() {
+        val list = listOf(reminder("a", 0), reminder("c", 2))
+        checkColour(1, null, list, goldDark, goldLight)
+        checkColour(1, "a", list, goldDark, goldLight)
+        checkColour(1, "c", list, goldDark, goldLight)
+    }
+
+    @Test fun recordingColoursMatchEverySlotsPalette() {
+        val list = ArrayList<Reminder>()
         for (slot in 0..9) {
-            val list = listOf(reminder("x", slot))
-            assertEquals(ReminderColors.DARK[slot % 8], RecordingArcPolicy.color("x", list, false))
-            assertEquals(ReminderColors.LIGHT[slot % 8], RecordingArcPolicy.color("x", list, true))
+            assertEquals(ReminderColors.DARK[slot % 8], RecordingArcPolicy.color(null, list, false))
+            assertEquals(ReminderColors.LIGHT[slot % 8], RecordingArcPolicy.color(list.firstOrNull()?.id, list, true))
+            list.add(reminder("x$slot", slot))
         }
     }
 
-    @Test fun missingSelection_fallsBackToNewReminderColour() {
+    @Test fun missingSelection_usesNewReminderColour() {
         val list = listOf(reminder("a", 0), reminder("b", 1, status = "done"))
         assertEquals(1, RecordingArcPolicy.slot("b", list))
         assertEquals(1, RecordingArcPolicy.slot("unknown", list))

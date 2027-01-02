@@ -24,6 +24,31 @@ import android.widget.TextView
  */
 class SettingsActivity : BaseActivity() {
     private lateinit var scroll: ScrollView
+    private var caregiverStatusView: TextView? = null
+    private var caregiverConfirmed = false
+    private var caregiverDialog: android.app.Dialog? = null
+    private val caregiverListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "nseet.cgStatusReason.v1" || key == Store.KEY_CG_STATUS_AT) {
+            runOnUiThread { renderCaregiverStatus() }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        getSharedPreferences("nseet", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(caregiverListener)
+        renderCaregiverStatus()
+    }
+
+    override fun onPause() {
+        getSharedPreferences("nseet", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(caregiverListener)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        caregiverDialog?.dismiss()
+        caregiverDialog = null
+        super.onDestroy()
+    }
     private var settingsCol: LinearLayout? = null
 
     private sealed class RowDef {
@@ -175,14 +200,12 @@ class SettingsActivity : BaseActivity() {
         cg.addView(toggleRow(RowDef.Toggle("caregiverEnabled", R.string.settings_caregiver, R.string.settings_caregiverHint)))
         cg.addView(divider(), lp(top = 8f, bottom = 8f))
         cg.addView(choiceRow(RowDef.Choice("caregiverDelayMin", R.string.settings_caregiverDelay, options = listOf("5", "10", "15"), numeric = false, labelPrefix = "caregiverDelay")))
-        store.loadCaregiverStatus()?.let { st ->
-            val resId = if (st.ok) R.string.settings_caregiverStatusSent else R.string.settings_caregiverStatusFailed
-            val color = if (st.ok) palette.accent else palette.danger
-            val detail = st.channel + " · " + CaregiverAlert.formatTime(st.atMillis)
-            cg.addView(tv(s(resId, detail), 0.88f, true, color, Gravity.START).apply {
-                layoutParams = lp(top = 6f, bottom = 4f)
-            })
+        caregiverStatusView = tv("", 1.0f, true, palette.danger, Gravity.START).apply {
+            layoutParams = lp(top = 6f, bottom = 4f)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        cg.addView(caregiverStatusView)
+        renderCaregiverStatus()
         cg.addView(divider(), lp(top = 10f, bottom = 10f))
         addTelegramCaregiverUi(cg)
         cg.addView(divider(), lp(top = 12f, bottom = 10f))
@@ -588,7 +611,198 @@ class SettingsActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- actions
 
+    private fun renderCaregiverStatus() {
+        val view = caregiverStatusView ?: return
+        val st = store.loadCaregiverStatus()
+        if (st == null) {
+            view.visibility = View.GONE
+            return
+        }
+        val detail = st.channel + " · " + CaregiverAlert.formatTime(st.atMillis)
+        val text = if (st.ok) s(R.string.settings_caregiverStatusSent, detail)
+            else CaregiverDetails.status(false, st.reason, lang) + "\n" + detail
+        if (view.text.toString() != text) view.text = text
+        view.setTextColor(if (st.ok) palette.accent else palette.danger)
+        view.visibility = View.VISIBLE
+    }
+
+    private fun requestCaregiverEnable(key: String) {
+        // The switch has already flipped visually; show the saved (off) state until confirmed.
+        rebuildSettings()
+        caregiverDialog?.dismiss()
+        if (key == "caregiverTelegramEnabled" &&
+            (store.caregiverTelegramToken.isBlank() || settings.caregiverTelegramChatId.isBlank())
+        ) {
+            setupTelegramBeforePreview()
+            return
+        }
+        showCaregiverPreview(key)
+    }
+
+    private fun setupTelegramBeforePreview() {
+        val content = dialogCard()
+        content.addView(tv(s(R.string.cg_setup), 1.3f, true, palette.ink, Gravity.START))
+        content.addView(tv(s(R.string.settings_caregiverTelegramGuide), 0.92f, false, palette.inkSoft, Gravity.START).apply {
+            layoutParams = lp(top = 10f, bottom = 12f)
+        })
+        content.addView(tv(s(R.string.settings_caregiverTelegramToken), 0.95f, true, palette.ink, Gravity.START))
+        val token = EditText(this).apply {
+            hint = s(R.string.settings_caregiverTelegramTokenHint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(store.caregiverTelegramToken)
+            styleInput(this, 1f)
+        }
+        content.addView(token, lp(top = 4f, bottom = 12f))
+        content.addView(tv(s(R.string.settings_caregiverTelegramChatId), 0.95f, true, palette.ink, Gravity.START))
+        val chat = EditText(this).apply {
+            hint = s(R.string.settings_caregiverTelegramChatIdHint)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText(settings.caregiverTelegramChatId)
+            styleInput(this, 1f)
+        }
+        content.addView(chat, lp(top = 4f, bottom = 10f))
+        content.addView(button(s(R.string.settings_caregiverFindChat), Btn.PERI) {
+            val tok = token.text.toString().trim()
+            if (tok.isEmpty()) {
+                toast(s(R.string.settings_caregiverTokenMissing))
+            } else {
+                toast(s(R.string.settings_caregiverFindingChat))
+                Thread {
+                    val (found, _) = CaregiverAlert.findTelegramChatId(tok)
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            if (found != null) {
+                                chat.setText(found)
+                                toast(s(R.string.settings_caregiverChatFound))
+                            } else {
+                                toast(s(R.string.settings_caregiverChatNotFound))
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }, lp(bottom = 10f))
+        val dialog = cardDialog(content, scrollable = true)
+        content.addView(hugeButton(s(R.string.cg_next), Btn.PRIMARY) {
+            val normalized = settings.update("caregiverTelegramChatId", chat.text.toString()).caregiverTelegramChatId
+            val tok = token.text.toString().trim()
+            if (tok.isEmpty() || normalized.isEmpty()) {
+                toast(s(R.string.cg_required))
+            } else {
+                store.caregiverTelegramToken = tok
+                settings = settings.update("caregiverTelegramChatId", normalized)
+                store.saveSettings(settings)
+                dialog.dismiss()
+                showCaregiverPreview("caregiverTelegramEnabled")
+            }
+        }, lp(top = 8f))
+        content.addView(button(s(R.string.common_cancel), Btn.GHOST) { dialog.dismiss() }, lp(top = 8f))
+        caregiverDialog = dialog
+        dialog.show()
+    }
+
+    private fun showCaregiverPreview(key: String) {
+        val token = store.caregiverTelegramToken
+        val chatId = settings.caregiverTelegramChatId
+        val topic = if (settings.caregiverNtfyTopic.length >= CaregiverAlert.MIN_NTFY_TOPIC_LENGTH) {
+            settings.caregiverNtfyTopic
+        } else if (key == "caregiverNtfyEnabled") {
+            CaregiverAlert.generateNtfyTopic()
+        } else {
+            settings.caregiverNtfyTopic
+        }
+        val telegram = key == "caregiverTelegramEnabled" ||
+            (key == "caregiverEnabled" && settings.caregiverTelegramEnabled && token.isNotBlank() && chatId.isNotBlank())
+        val ntfy = key == "caregiverNtfyEnabled" ||
+            (key == "caregiverEnabled" && settings.caregiverNtfyEnabled && topic.length >= CaregiverAlert.MIN_NTFY_TOPIC_LENGTH)
+        val preview = CaregiverDetails.preview(store.loadReminders(), lang, telegram, chatId, ntfy, topic)
+
+        val content = dialogCard()
+        content.addView(tv(s(R.string.cg_previewTitle), 1.3f, true, palette.ink, Gravity.START))
+        if (preview.destinations.isEmpty()) {
+            content.addView(tv(s(R.string.cg_none), 1.05f, false, palette.ink, Gravity.START).apply {
+                layoutParams = lp(top = 14f)
+            })
+        } else {
+            content.addView(tv(s(R.string.cg_to), 0.95f, true, palette.accent, Gravity.START).apply {
+                layoutParams = lp(top = 16f, bottom = 4f)
+            })
+            for (destination in preview.destinations) {
+                content.addView(tv(destination, 1.08f, true, palette.ink, Gravity.START).apply {
+                    textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                    layoutParams = lp(bottom = 4f)
+                })
+            }
+            content.addView(tv(s(R.string.cg_message), 0.95f, true, palette.accent, Gravity.START).apply {
+                layoutParams = lp(top = 12f, bottom = 4f)
+            })
+            content.addView(tv(preview.message, 1.12f, false, palette.ink, Gravity.START).apply {
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+                background = Ui.solid(this@SettingsActivity, palette.bg2, 14f, 1f, palette.line)
+            })
+            if (ntfy) {
+                content.addView(tv(
+                    (if (lang == "ar") "عنوان إشعار ntfy: " else "ntfy notification title: ") + "Nseet Caregiver Alert",
+                    0.9f, false, palette.inkSoft, Gravity.START,
+                ).apply { layoutParams = lp(top = 6f) })
+            }
+            content.addView(tv(s(R.string.cg_when, settings.caregiverDelayMin.toString()), 0.96f, false, palette.ink, Gravity.START).apply {
+                layoutParams = lp(top = 12f)
+            })
+            if (preview.example) {
+                content.addView(tv(s(R.string.cg_sample), 0.9f, false, palette.inkSoft, Gravity.START).apply {
+                    layoutParams = lp(top = 8f)
+                })
+            }
+            content.addView(tv(s(R.string.cg_privacy), 0.9f, false, palette.inkSoft, Gravity.START).apply {
+                layoutParams = lp(top = 8f)
+            })
+            if (ntfy) {
+                content.addView(tv(s(R.string.cg_ntfyPublic), 0.9f, false, palette.inkSoft, Gravity.START).apply {
+                    layoutParams = lp(top = 8f)
+                })
+            }
+            if (key != "caregiverEnabled" && !settings.caregiverEnabled) {
+                content.addView(tv(s(R.string.cg_masterOff), 0.95f, true, palette.ink, Gravity.START).apply {
+                    layoutParams = lp(top = 8f)
+                })
+            }
+        }
+        content.addView(tv(
+            (if (lang == "ar") "رسالة الاختبار: " else "Test message: ") + CaregiverAlert.testMessage(lang),
+            0.86f, false, palette.inkSoft, Gravity.START,
+        ).apply {
+            layoutParams = lp(top = 8f)
+            visibility = if (preview.destinations.isEmpty()) View.GONE else View.VISIBLE
+        })
+        val dialog = cardDialog(content, scrollable = true)
+        content.addView(hugeButton(s(R.string.cg_confirm), Btn.PRIMARY) {
+            if (telegram) CaregiverConsent.approve(this, "telegram", CaregiverConsent.telegramKey(token, chatId))
+            if (ntfy) {
+                settings = settings.update("caregiverNtfyTopic", topic)
+                CaregiverConsent.approve(this, "ntfy", CaregiverConsent.ntfyKey(topic))
+            }
+            dialog.dismiss()
+            caregiverConfirmed = true
+            try {
+                changeSetting(key, true)
+            } finally {
+                caregiverConfirmed = false
+            }
+        }, lp(top = 18f))
+        content.addView(button(s(R.string.common_cancel), Btn.GHOST) { dialog.dismiss() }, lp(top = 8f))
+        caregiverDialog = dialog
+        dialog.show()
+    }
+
     private fun changeSetting(key: String, value: Any) {
+        if (!caregiverConfirmed && value == true &&
+            key in listOf("caregiverEnabled", "caregiverTelegramEnabled", "caregiverNtfyEnabled")
+        ) {
+            requestCaregiverEnable(key)
+            return
+        }
         settings = settings.update(key, value)
         store.saveSettings(settings)
         when (key) {
@@ -644,6 +858,7 @@ class SettingsActivity : BaseActivity() {
     }
 
     private fun deleteAllData() {
+        UndoDeletes.init(this).discard()
         val old = store.loadReminders()
         for (r in old) ReminderScheduler.cancel(this, r.id)
         ReminderScheduler.cancelNotification(this)

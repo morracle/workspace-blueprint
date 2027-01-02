@@ -26,16 +26,16 @@ object ReminderColors {
         0xFFFFB870.toInt(), // orange
     )
 
-    /** Light mode: darker shades of the same eight hues, all >= 7:1 on #E6F2EE. */
+    /** Light mode: shades of the same eight hues, all >= 3:1 on #E6F2EE for ring graphics. */
     val LIGHT: IntArray = intArrayOf(
         0xFF08574C.toInt(),
-        0xFF6E4800.toInt(),
+        0xFFB07A00.toInt(), // gold / amber
         0xFF174A96.toInt(),
-        0xFF8A2A16.toInt(),
+        0xFFD32F45.toInt(), // coral / red
         0xFF5A339E.toInt(),
         0xFF2A540B.toInt(),
         0xFF8C1F64.toInt(),
-        0xFF783B08.toInt(),
+        0xFFD9590B.toInt(), // orange
     )
 
     val size: Int get() = DARK.size
@@ -49,9 +49,34 @@ object ReminderColors {
     fun colorForSlot(slot: Int, light: Boolean): Int =
         (if (light) LIGHT else DARK)[colorIndex(slot)]
 
+    /** WCAG relative luminance and contrast ratio. */
+    fun contrast(a: Int, b: Int): Double {
+        fun lum(c: Int): Double {
+            fun ch(shift: Int): Double {
+                val v = ((c shr shift) and 0xFF) / 255.0
+                return if (v <= 0.04045) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
+        }
+        val x = lum(a)
+        val y = lum(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
+
+    /** Number on a filled colour chip: keep white wherever it is readable, otherwise use dark ink. */
+    fun lightChipInk(color: Int): Int {
+        val white = 0xFFFFFFFF.toInt()
+        val dark = 0xFF0B2620.toInt()
+        return if (contrast(white, color) >= 4.5) white else if (contrast(dark, color) >= contrast(white, color)) dark else white
+    }
+
+    /** Colour held for a deleted reminder while its Undo bar is showing. */
+    @Volatile var reservedSlot: Int = NO_SLOT
+
     /** Lowest slot not used by any active reminder. */
     fun nextSlot(list: List<Reminder>): Int {
         val used = activeReminders(list).map { it.colorSlot }.filter { it >= 0 }.toHashSet()
+        if (reservedSlot >= 0) used.add(reservedSlot)
         var slot = 0
         while (slot in used) slot++
         return slot

@@ -54,6 +54,8 @@ import kotlin.math.roundToInt
 class MainActivity : BaseActivity() {
 
     private lateinit var scroll: ScrollView
+    private var undoBar: LinearLayout? = null
+    private lateinit var ringLabel: TextView
     private lateinit var hintView: TextView
     private lateinit var btnMic: LinearLayout
     private lateinit var micIcon: ImageView
@@ -115,7 +117,7 @@ class MainActivity : BaseActivity() {
             }
             knob.reduceMotion = settings.reduceMotion
             knob.animatorScale = RingMotion.animatorScale(this@MainActivity)
-            // Follow the current selection and free slots (for example if a reminder ends mid-recording).
+            // Follow the colour the new reminder will get (for example if a reminder ends mid-recording).
             knob.recordingSlot = RecordingArcPolicy.slot(selectedReminderId, reminders)
             val reduced = settings.reduceMotion || knob.animatorScale == 0f
             if (RecordingAnimation.usesMicrophoneLevel(knob.voiceAnimation, reduced)) {
@@ -216,10 +218,20 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         val latest = store.loadSettings()
-        if (appliedSettings != null && latest != appliedSettings) {
-            // Language, theme or accessibility option changed in Settings: rebuild everything.
-            recreate()
-            return
+        val applied = appliedSettings
+        if (applied != null && latest != applied) {
+            if (latest.copy(voiceAnimation = applied.voiceAnimation) == applied) {
+                // Only the recording animation changed: apply it in place, keeping the current screen.
+                settings = latest
+                appliedSettings = latest
+                if (::knob.isInitialized && !voiceRecording) {
+                    knob.voiceAnimation = RecordingAnimation.normalize(latest.voiceAnimation)
+                }
+            } else {
+                // Language, theme or accessibility option changed in Settings: rebuild everything.
+                recreate()
+                return
+            }
         }
         reminders = store.loadReminders()
         alarmLaunchId = null
@@ -280,6 +292,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        UndoDeletes.unobserve(this)
         knobSound?.release()
         knobSound = null
         tickHandler.removeCallbacksAndMessages(null)
@@ -334,6 +347,32 @@ class MainActivity : BaseActivity() {
         }
         scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         root.addView(scroll)
+        undoBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            setPadding(dp(16f), dp(10f), dp(10f), dp(10f))
+            background = Ui.solid(this@MainActivity, palette.bg2, 22f, 2f, palette.accent)
+            elevation = dp(12f).toFloat()
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        root.addView(undoBar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM,
+        ).apply {
+            setMargins(dp(12f), dp(12f), dp(12f), dp(16f))
+        })
+        undoBar?.let { bar ->
+            SystemBarSpacing.apply(bar) { _, bottom ->
+                val params = bar.layoutParams as FrameLayout.LayoutParams
+                params.bottomMargin = dp(16f) + bottom
+                bar.layoutParams = params
+            }
+        }
+        UndoDeletes.observe(this) { renderUndoBar() }
+        renderUndoBar()
         setContentView(root)
 
         // ---- top bar
@@ -605,6 +644,11 @@ class MainActivity : BaseActivity() {
             animatorScale = RingMotion.animatorScale(this@MainActivity)
         }
         knobWrap.addView(knob)
+        ringLabel = tv("", 1.0f, true, palette.ink, Gravity.CENTER).apply {
+            layoutParams = lp(top = 4f)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        }
+        knobWrap.addView(ringLabel)
         newReminderButton = hugeButton(s(R.string.composer_newReminder), Btn.GLASS) { leaveViewing() }.apply {
             visibility = View.GONE
             layoutParams = lp(top = 12f)
@@ -616,12 +660,14 @@ class MainActivity : BaseActivity() {
             layoutParams = lp(top = 12f)
         }
         btnLess = stepButton("−  " + s(R.string.composer_decrease)) {
-            setKnobMinutes(knobMinutes - STEP_MINUTES)
+            setKnobMinutes(stepDuration(knobMinutes, -1))
         }
         btnMore = stepButton("+  " + s(R.string.composer_increase)) {
-            setKnobMinutes(knobMinutes + STEP_MINUTES)
+            setKnobMinutes(stepDuration(knobMinutes, 1))
         }
         // Steppers tick like the knob, so they skip the app-wide soft tap click.
+        btnLess.contentDescription = s(R.string.composer_decrease)
+        btnMore.contentDescription = s(R.string.composer_increase)
         btnLess.tag = TapSound.SKIP_TAG
         btnMore.tag = TapSound.SKIP_TAG
         steppers.addView(btnLess, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6f) })
@@ -726,7 +772,10 @@ class MainActivity : BaseActivity() {
 
     private fun stepButton(text: CharSequence, onClick: () -> Unit): TextView {
         val v = button(text, Btn.GLASS, onClick)
-        v.minimumHeight = dp(tapDp)
+        v.minimumHeight = dp(maxOf(48f, tapDp))
+        v.minHeight = v.minimumHeight
+        v.minimumWidth = dp(48f)
+        v.minWidth = dp(48f)
         v.setPadding(dp(8f), dp(12f), dp(8f), dp(12f))
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 0.98f)
         v.background = Ui.pressable(
@@ -809,6 +858,7 @@ class MainActivity : BaseActivity() {
         val full = formatDuration(knobMinutes, lang)
         knob.minutes = knobMinutes
         knob.contentDescription = s(R.string.composer_knobAria, full)
+        updateCountdownRing()
         durationFull.text = full
 
         setButtonEnabled(btnLess, knobMinutes > MIN_MINUTES)
@@ -990,6 +1040,7 @@ class MainActivity : BaseActivity() {
             // Read the saved choice at the start of every recording.
             val animation = RecordingAnimation.normalize(store.loadSettings().voiceAnimation)
             knob.beginRecordingArc(RecordingArcPolicy.slot(selectedReminderId, reminders), animation)
+            updateCountdownRing()
         }
         meterHandler.post(meterRunnable)
     }
@@ -1245,7 +1296,8 @@ class MainActivity : BaseActivity() {
 
     private fun remainingBadgeStyle(badge: TextView, color: Int) {
         badge.background = Ui.solid(this, withAlpha(color, 0.22f), 100f, 2f, color)
-        badge.setTextColor(color)
+        // Bright ring colours are for graphics; keep badge text readable in light mode.
+        badge.setTextColor(if (palette.isLight && ReminderColors.contrast(color, palette.bg) < 4.5) palette.ink else color)
         badge.setPadding(dp(14f), dp(8f), dp(14f), dp(8f))
         badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 0.95f)
     }
@@ -1312,7 +1364,7 @@ class MainActivity : BaseActivity() {
             card.isClickable = true
             card.isFocusable = true
             card.setOnClickListener { onReminderCardTapped(reminder) }
-            card.contentDescription = s(R.string.list_showOnDial, reminder.task)
+            card.contentDescription = s(R.string.ring_card, ReminderLabels.text(reminder, lang))
             if (selected) {
                 // Lift the selected card.
                 card.elevation = dp(10f).toFloat()
@@ -1324,7 +1376,7 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val task = tv(reminder.task, 1.22f, true, palette.ink, Gravity.START).apply {
+        val task = tv(ReminderLabels.name(reminder, lang), 1.22f, true, palette.ink, Gravity.START).apply {
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(8f)
@@ -1427,7 +1479,7 @@ class MainActivity : BaseActivity() {
             includeFontPadding = false
             typeface = Ui.typeface(true, settings.clearFont)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 1.05f)
-            setTextColor(if (palette.isLight) Color.WHITE else palette.bg)
+            setTextColor(if (palette.isLight) ReminderColors.lightChipInk(color) else palette.bg)
             background = Ui.oval(this@MainActivity, color, 2f, color)
             contentDescription = s(R.string.list_reminderNumber, ReminderColors.displayNumber(reminder.colorSlot).toString())
         }
@@ -1562,23 +1614,56 @@ class MainActivity : BaseActivity() {
                 toast(s(R.string.toast_reminderDone, reminder.task))
                 renderReminders()
             }
-            "delete" -> {
+"delete" -> {
+                reminders = store.loadReminders()
+                if (!reminders.any { it.id == reminder.id }) return
+                val current = reminders.first { it.id == reminder.id }
+                UndoDeletes.init(this).begin(reminders, current, deleteMedia)
                 reminders = reminders.filter { it.id != reminder.id }.toMutableList()
                 store.saveReminders(reminders)
                 ReminderScheduler.cancel(this, reminder.id)
                 if (previewId == reminder.id) stopVoicePreview()
-                val plan = MediaDeletePolicy.plan(reminder, reminders + reminder, deleteMedia)
-                if (plan.video) store.deleteVideo(reminder.id)
-                if (plan.audio) store.deleteAudio(reminder.id)
-                AppLog.i("NseetMedia", "deleted " + reminder.id + " deleteMedia=" + deleteMedia + " video=" + plan.video + " audio=" + plan.audio)
                 if (alarmLaunchId == reminder.id) alarmLaunchId = null
-                toast(s(R.string.toast_reminderDeleted))
                 renderReminders()
+                renderUndoBar()
             }
         }
     }
 
-    private fun tick() {
+    private fun renderUndoBar() {
+        val bar = undoBar ?: return
+        bar.removeAllViews()
+        val entry = UndoDeletes.pending()
+        if (entry == null) {
+            bar.visibility = View.GONE
+            return
+        }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(tv(s(R.string.undo_message), 1.12f, true, palette.ink, Gravity.START))
+        labels.addView(tv(entry.reminder.task, 1.0f, false, palette.inkSoft, Gravity.START).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        })
+        bar.addView(labels, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(10f)
+        })
+        val undo = button(s(R.string.undo_action), Btn.PRIMARY) {
+            val restored = UndoDeletes.undo(this)
+            reminders = store.loadReminders()
+            renderReminders()
+            renderUndoBar()
+            if (restored != null) applyHint(s(R.string.undo_restored, restored.task), "ok")
+        }.apply {
+            minimumWidth = dp(112f)
+            minimumHeight = dp(maxOf(64f, tapDp))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, maxOf(22f, baseSp * 1.2f))
+            setPadding(dp(20f), dp(10f), dp(20f), dp(10f))
+        }
+        bar.addView(undo, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        bar.visibility = View.VISIBLE
+        bar.bringToFront()
+    }    private fun tick() {
         if (!::activeList.isInitialized) return
         val now = System.currentTimeMillis()
         for (update in badgeUpdaters) update()
@@ -1607,6 +1692,19 @@ class MainActivity : BaseActivity() {
         val slot = KnobSelection.dialSlot(selectedReminderId, reminders)
         if (voiceRecording) knob.recordingSlot = RecordingArcPolicy.slot(selectedReminderId, reminders)
         knob.ringColor = ReminderColors.colorForSlot(slot, palette.isLight)
+        val labelSlot = if (voiceRecording) knob.recordingSlot else slot
+        val label = when {
+            voiceRecording -> s(R.string.ring_recording, ReminderColors.displayNumber(labelSlot).toString())
+            viewed != null -> ReminderLabels.text(viewed, lang)
+            else -> s(R.string.ring_new, ReminderColors.displayNumber(labelSlot).toString())
+        }
+        if (::ringLabel.isInitialized) {
+            ringLabel.visibility = if (knob.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+            if (ringLabel.text.toString() != label) {
+                ringLabel.text = label
+                ringLabel.contentDescription = label
+            }
+        }
         knob.reduceMotion = settings.reduceMotion
         knob.animatorScale = RingMotion.animatorScale(this)
         if (viewed == null) {
@@ -1628,6 +1726,8 @@ class MainActivity : BaseActivity() {
                 knob.countdownActive = true
                 knob.countdownFraction = remaining
             }
+            val description = s(R.string.composer_knobAria, formatDuration(knobMinutes, lang)) + ", " + label
+            if (knob.contentDescription?.toString() != description) knob.contentDescription = description
             renderKnobMode()
             return
         }
@@ -1644,7 +1744,7 @@ class MainActivity : BaseActivity() {
             knob.viewUnit = if (lang == "ar") "دقيقة" else "min"
         }
         knob.viewOf = s(R.string.composer_ofDuration, formatDuration(viewed.minutes, lang))
-        knob.contentDescription = viewed.task + ", " + knob.viewMain + " " + knob.viewUnit + ", " + knob.viewOf
+        knob.contentDescription = ReminderLabels.text(viewed, lang) + ", " + knob.viewMain + " " + knob.viewUnit + ", " + knob.viewOf
         renderKnobMode()
     }
 

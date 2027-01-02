@@ -268,6 +268,7 @@ object CaregiverAlert {
             AppLog.i("NseetCaregiver", "check scheduled for " + reminder.id + " in " + settings.caregiverDelayMin + " min")
         } catch (e: Exception) {
             AppLog.w("NseetCaregiver", "could not schedule check", e)
+            Store(context).recordCaregiverStatus(false, "Caregiver", reason = "scheduling")
         }
     }
 
@@ -313,6 +314,7 @@ object CaregiverAlert {
         )
         if (!plan.any) {
             AppLog.i("NseetCaregiver", "missed reminder " + id + " but no online channel configured")
+            store.recordCaregiverStatus(false, "Caregiver", reason = "config")
             onFinished?.invoke()
             return
         }
@@ -324,18 +326,51 @@ object CaregiverAlert {
         val text = message(reminder.task, formatTime(reminder.dueAt), settings.lang)
         Thread {
             try {
+                val results = ArrayList<Pair<String, DeliveryResult>>()
                 if (plan.sendTelegram) {
-                    val res = sendTelegram(token, settings.caregiverTelegramChatId, text)
-                    store.recordCaregiverStatus(res.ok, "Telegram")
+                    results.add("Telegram" to deliverTelegram(appCtx, token, settings.caregiverTelegramChatId, text))
                 }
                 if (plan.sendNtfy) {
-                    val res = sendNtfy(settings.caregiverNtfyTopic, text)
-                    store.recordCaregiverStatus(res.ok, "ntfy")
+                    results.add("ntfy" to deliverNtfy(appCtx, settings.caregiverNtfyTopic, text))
                 }
+                CaregiverDetails.combined(results)?.let { (channel, res) ->
+                    store.recordCaregiverStatus(res.ok, channel, reason = CaregiverDetails.reason(res))
+                }
+            } catch (e: Exception) {
+                AppLog.w("NseetCaregiver", "alert error: " + e.javaClass.simpleName)
+                store.recordCaregiverStatus(false, "Caregiver", reason = "unknown")
             } finally {
                 onFinished?.invoke()
             }
         }.start()
+    }
+
+    private fun deliverTelegram(context: Context, token: String, chatId: String, text: String): DeliveryResult {
+        if (!CaregiverConsent.allowed(context, "telegram", CaregiverConsent.telegramKey(token, chatId))) {
+            return DeliveryResult(false, 0, "needs_preview")
+        }
+        return withConnectivity(context, sendTelegram(token, chatId, text))
+    }
+
+    private fun deliverNtfy(context: Context, topic: String, text: String): DeliveryResult {
+        if (!CaregiverConsent.allowed(context, "ntfy", CaregiverConsent.ntfyKey(topic))) {
+            return DeliveryResult(false, 0, "needs_preview")
+        }
+        return withConnectivity(context, sendNtfy(topic, text))
+    }
+
+    private fun withConnectivity(context: Context, result: DeliveryResult): DeliveryResult {
+        if (result.ok || result.httpCode != 0) return result
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            if (caps == null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                result.copy(error = "offline")
+            } else result
+        } catch (_: Exception) {
+            result
+        }
     }
 
     fun sendTestTelegramAsync(context: Context, onResult: (DeliveryResult) -> Unit) {
@@ -346,8 +381,8 @@ object CaregiverAlert {
         val chatId = settings.caregiverTelegramChatId
         val text = testMessage(settings.lang)
         Thread {
-            val res = sendTelegram(token, chatId, text)
-            store.recordCaregiverStatus(res.ok, "Telegram")
+            val res = deliverTelegram(appCtx, token, chatId, text)
+            store.recordCaregiverStatus(res.ok, "Telegram", reason = CaregiverDetails.reason(res))
             onResult(res)
         }.start()
     }
@@ -359,8 +394,8 @@ object CaregiverAlert {
         val topic = settings.caregiverNtfyTopic
         val text = testMessage(settings.lang)
         Thread {
-            val res = sendNtfy(topic, text)
-            store.recordCaregiverStatus(res.ok, "ntfy")
+            val res = deliverNtfy(appCtx, topic, text)
+            store.recordCaregiverStatus(res.ok, "ntfy", reason = CaregiverDetails.reason(res))
             onResult(res)
         }.start()
     }

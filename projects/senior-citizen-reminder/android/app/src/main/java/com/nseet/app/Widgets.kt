@@ -212,7 +212,7 @@ class KnobView(context: Context) : View(context) {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = trackW
         paint.strokeCap = Paint.Cap.ROUND
-        val ringBase = if (ringColor != 0) ringColor else p.accent
+        val ringBase = if (ringColor != 0) ringColor else ReminderColors.colorForSlot(0, p.isLight)
         // Viewing a running reminder: the whole ring carries its colour (dimmed),
         // and the remaining part is drawn full strength on top, so the colour
         // stays visible even when little time is left.
@@ -241,7 +241,7 @@ class KnobView(context: Context) : View(context) {
         val sweep = if (countdownActive) 270f * countdownFraction else 270f
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = trackW
-        val ring = if (ringColor != 0) ringColor else p.accent
+        val ring = if (ringColor != 0) ringColor else ReminderColors.colorForSlot(0, p.isLight)
         paint.color = ring
         paint.style = Paint.Style.STROKE
         paint.shader = null
@@ -510,7 +510,7 @@ class KnobView(context: Context) : View(context) {
             onTurnWhileViewing?.invoke()
             return
         }
-        val next = clampMinutes(minutes + direction * STEP_MINUTES)
+        val next = stepDuration(minutes, direction)
         if (next == minutes) return
         val dir = if (next > minutes) 1 else -1
         minutes = next
@@ -533,6 +533,9 @@ class KnobView(context: Context) : View(context) {
         return super.onKeyDown(keyCode, event)
     }
 
+    private val increaseAction = 0x7e000101
+    private val decreaseAction = 0x7e000102
+
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = "android.widget.SeekBar"
@@ -540,20 +543,34 @@ class KnobView(context: Context) : View(context) {
             AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
             MIN_MINUTES.toFloat(), MAX_MINUTES.toFloat(), minutes.toFloat(),
         )
-        if (minutes < MAX_MINUTES) info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        if (minutes > MIN_MINUTES) info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        info.text = contentDescription
+        if (interactive) {
+            if (minutes < MAX_MINUTES || viewing) {
+                info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction(increaseAction, context.getString(R.string.composer_increase)))
+            }
+            if (minutes > MIN_MINUTES || viewing) {
+                info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction(decreaseAction, context.getString(R.string.composer_decrease)))
+            }
+        }
         if (contentDescription.isNullOrEmpty()) {
-            contentDescription = knobLabel(minutes, lang).full
+            info.contentDescription = if (lang == "ar") "مدة التذكير: " + knobLabel(minutes, lang).full
+                else "Reminder duration: " + knobLabel(minutes, lang).full
         }
     }
 
     override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
         when (action) {
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, increaseAction -> {
+                if (!interactive) return false
+                if (!viewing && minutes >= MAX_MINUTES) return false
                 nudge(1)
                 return true
             }
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, decreaseAction -> {
+                if (!interactive) return false
+                if (!viewing && minutes <= MIN_MINUTES) return false
                 nudge(-1)
                 return true
             }

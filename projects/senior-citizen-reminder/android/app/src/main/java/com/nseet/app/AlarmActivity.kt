@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import android.widget.VideoView
 
 /**
  * Full-screen "Time to check" alarm. Plays feedback strictly sequentially via
@@ -80,80 +81,152 @@ class AlarmActivity : BaseActivity() {
         }
     }
 
+    private var alarmVideoFrame: FrameLayout? = null
+    private var alarmVideo: VideoView? = null
+    private var alarmIcon: View? = null
+
     private fun buildUi(reminder: Reminder) {
-        val root = FrameLayout(this).apply { background = GlowDrawable(palette) }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        // A calm, static screen: no glass effects or decorative animation during an alarm.
+        window.setWindowAnimations(0)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(palette.bg)
+            setPadding(dp(16f), dp(20f), dp(16f), dp(16f))
         }
+        val color = ReminderColors.colorForSlot(reminder.colorSlot, palette.isLight)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = Ui.solid(this@AlarmActivity, palette.bg2, 24f, 3f, color)
+            setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
+        }
+        header.addView(tv(s(R.string.alarm_title), 1.1f, true, palette.inkSoft, Gravity.CENTER))
+        val reminderText = ReminderLabels.name(reminder, lang)
+        header.addView(tv(reminderText, 1.85f, true, palette.ink, Gravity.CENTER).apply {
+            layoutParams = lp(top = 10f)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setLineSpacing(0f, 1.15f)
+            maxLines = 4
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        header.addView(tv(
+            s(R.string.alarm_due, formatDuration(reminder.minutes, lang)),
+            0.95f, false, palette.inkSoft, Gravity.CENTER,
+        ).apply { layoutParams = lp(top = 10f) })
+        root.addView(header, lp())
+
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16f), dp(28f), dp(16f), dp(32f))
+            setPadding(0, dp(16f), 0, dp(12f))
         }
         scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        root.addView(scroll)
-        root.contentDescription = s(R.string.alarm_title)
-        setContentView(root)
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val card = card(radiusDp = 28f, borderColor = ReminderColors.colorForSlot(reminder.colorSlot, palette.isLight), strokeDp = 4f)
-        card.gravity = Gravity.CENTER_HORIZONTAL
-        col.addView(card)
+        if (reminderText.length > 70) {
+            col.addView(tv(reminderText, 1.2f, true, palette.ink, Gravity.CENTER).apply {
+                layoutParams = lp(bottom = 16f)
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            })
+        }
 
         val iconWrap = FrameLayout(this).apply {
-            background = Ui.oval(this@AlarmActivity, palette.goldSoft, 3f, palette.gold)
-            layoutParams = LinearLayout.LayoutParams(dp(108f), dp(108f))
+            background = Ui.oval(this@AlarmActivity, palette.bg2, 2f, palette.line)
+            layoutParams = LinearLayout.LayoutParams(dp(88f), dp(88f))
         }
-        iconWrap.addView(icon(R.drawable.ic_alarm, 56f, palette.gold).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(56f), dp(56f), Gravity.CENTER)
+        iconWrap.addView(icon(R.drawable.ic_alarm, 44f, palette.inkSoft).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(44f), dp(44f), Gravity.CENTER)
         })
-        card.addView(iconWrap)
+        alarmIcon = iconWrap
+        col.addView(iconWrap)
 
-        val title = tv(s(R.string.alarm_title), 1.55f, true, palette.ink, Gravity.CENTER).apply {
-            layoutParams = lp(top = 18f)
+        alarmVideoFrame = FrameLayout(this).apply {
+            visibility = View.GONE
+            layoutParams = lp()
         }
-        card.addView(title)
-        card.addView(pill(
-            s(R.string.alarm_due, formatDuration(reminder.minutes, lang)),
-            palette.goldSoft,
-            palette.gold,
-            palette.gold,
-            1.0f,
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(12f)
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-        })
-        card.addView(tv(reminder.task, 2.05f, true, palette.ink, Gravity.CENTER).apply {
-            layoutParams = lp(top = 16f, bottom = 8f)
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            setLineSpacing(0f, 1.15f)
-        })
-
-        gap(card, 16f)
+        col.addView(alarmVideoFrame)
+        gap(col, 16f)
 
         if (reminder.hasAudio) {
-            val playNote = hugeButton("▶  " + s(R.string.btn_playVoice), Btn.PERI) {
+            val playNote = button("▶  " + s(R.string.btn_playVoice), Btn.PERI) {
                 playManualVoiceReplay(reminder)
             }
-            card.addView(playNote, lp(bottom = 12f))
+            col.addView(playNote, lp(bottom = 12f))
         }
         if (reminder.hasVideo) {
-            val watch = hugeButton("▶  " + s(R.string.btn_watchVideo), Btn.PERI) {
-                stopAlert()
-                openVideo(reminder)
+            val watch = button("▶  " + s(R.string.btn_watchVideo), Btn.PERI) {
+                playAlarmVideo(reminder)
             }
-            card.addView(watch, lp(bottom = 12f))
+            col.addView(watch, lp(bottom = 12f))
         }
-        val done = hugeButton(s(R.string.btn_done), Btn.PRIMARY) { finishWithDone(reminder) }
-        done.minimumHeight = dp(tapDp + 24f)
-        card.addView(done, lp(bottom = 12f))
-        val snooze = hugeButton(s(R.string.btn_snooze), Btn.GLASS) { finishWithSnooze(reminder) }
-        card.addView(snooze)
+
+        // Fixed footer: the same Done button is always at the very bottom, in every mode.
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val snooze = button(s(R.string.btn_snooze), Btn.GHOST) { finishWithSnooze(reminder) }
+        snooze.minimumHeight = dp(maxOf(56f, tapDp))
+        footer.addView(snooze, lp(bottom = 8f))
+        val done = hugeButton(s(R.string.alarm_stopDone), Btn.PRIMARY) { finishWithDone(reminder) }
+        done.minimumHeight = dp(tapDp + 16f)
+        done.background = Ui.pressable(
+            this,
+            Ui.solid(this, palette.accent, 24f),
+            withAlpha(palette.accentInk, 0.18f),
+        )
+        done.setTextColor(palette.accentInk)
+        footer.addView(done, lp())
+        root.addView(footer, lp())
+        SystemBarSpacing.apply(root) { top, bottom ->
+            root.setPadding(dp(16f), dp(20f) + top, dp(16f), dp(16f) + bottom)
+        }
+        setContentView(root)
+    }
+
+    /** Play the video inside the alarm screen so the reminder text and Done button stay put. */
+    private fun playAlarmVideo(reminder: Reminder) {
+        stopAlert()
+        val frame = alarmVideoFrame ?: return
+        frame.removeAllViews()
+        frame.visibility = View.VISIBLE
+        alarmIcon?.visibility = View.GONE
+        val file = store.videoFile(reminder.id)
+        if (!file.exists()) {
+            frame.addView(tv(s(R.string.video_missing), 1f, false, palette.danger, Gravity.CENTER))
+            return
+        }
+        val h = (resources.displayMetrics.heightPixels * 0.32f).toInt().coerceAtMost(dp(300f))
+        val video = object : VideoView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+            }
+        }
+        alarmVideo = video
+        frame.addView(video, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.CENTER))
+        video.setVideoPath(file.absolutePath)
+        video.setOnPreparedListener { mp ->
+            mp.isLooping = false
+            if (alarmVideo === video && !isFinishing) video.start()
+        }
+        video.setOnErrorListener { _, _, _ ->
+            stopAlarmVideo()
+            frame.addView(tv(s(R.string.video_missing), 1f, false, palette.danger, Gravity.CENTER))
+            true
+        }
+    }
+
+    private fun stopAlarmVideo() {
+        val video = alarmVideo
+        alarmVideo = null
+        if (video != null) {
+            try {
+                video.stopPlayback()
+            } catch (_: Exception) {
+            }
+        }
+        alarmVideoFrame?.removeAllViews()
     }
 
     private fun finishWithDone(reminder: Reminder) {
@@ -269,7 +342,7 @@ class AlarmActivity : BaseActivity() {
             }
             AlarmSequencePolicy.Step.VIDEO -> {
                 stopAlert()
-                if (!isFinishing) openVideo(reminder)
+                if (!isFinishing) playAlarmVideo(reminder)
             }
         }
     }
@@ -431,6 +504,7 @@ class AlarmActivity : BaseActivity() {
     }
 
     private fun stopAlert() {
+        stopAlarmVideo()
         sequenceToken++
         handler.removeCallbacksAndMessages(null)
         stopChime()
@@ -442,6 +516,11 @@ class AlarmActivity : BaseActivity() {
         } catch (_: Exception) {
         }
         releaseAudioFocus()
+    }
+
+    override fun onStop() {
+        stopAlarmVideo()
+        super.onStop()
     }
 
     override fun onDestroy() {

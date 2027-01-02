@@ -23,6 +23,10 @@ fun clampMinutes(value: Int): Int {
     return stepped.coerceIn(MIN_MINUTES, MAX_MINUTES)
 }
 
+/** Change the draft duration by whole steps, within the supported 5..120 minute range. */
+fun stepDuration(current: Int, direction: Int): Int =
+    clampMinutes(current + direction * STEP_MINUTES)
+
 /** Pointer angle in degrees clockwise from 12 o'clock. */
 fun angleForMinutes(minutes: Int): Float {
     val m = clampMinutes(minutes)
@@ -480,10 +484,11 @@ class Store(context: Context) {
             secretPrefs.edit().putString(KEY_TELEGRAM_TOKEN, value.trim()).apply()
         }
 
-    data class CaregiverStatus(val ok: Boolean, val channel: String, val atMillis: Long)
+    data class CaregiverStatus(val ok: Boolean, val channel: String, val atMillis: Long, val reason: String = "")
 
-    fun recordCaregiverStatus(ok: Boolean, channel: String, atMillis: Long = System.currentTimeMillis()) {
+    fun recordCaregiverStatus(ok: Boolean, channel: String, atMillis: Long = System.currentTimeMillis(), reason: String = "") {
         prefs.edit()
+            .putString("nseet.cgStatusReason.v1", reason)
             .putBoolean(KEY_CG_STATUS_OK, ok)
             .putString(KEY_CG_STATUS_CHANNEL, channel)
             .putLong(KEY_CG_STATUS_AT, atMillis)
@@ -497,6 +502,7 @@ class Store(context: Context) {
             ok = prefs.getBoolean(KEY_CG_STATUS_OK, false),
             channel = prefs.getString(KEY_CG_STATUS_CHANNEL, "") ?: "",
             atMillis = at,
+            reason = prefs.getString("nseet.cgStatusReason.v1", "") ?: "",
         )
     }
 
@@ -520,6 +526,6 @@ class Store(context: Context) {
         private const val KEY_TELEGRAM_TOKEN = "nseet.telegramBotToken.v1"
         private const val KEY_CG_STATUS_OK = "nseet.cgStatusOk.v1"
         private const val KEY_CG_STATUS_CHANNEL = "nseet.cgStatusChannel.v1"
-        private const val KEY_CG_STATUS_AT = "nseet.cgStatusAt.v1"
+        const val KEY_CG_STATUS_AT = "nseet.cgStatusAt.v1"
     }
 }

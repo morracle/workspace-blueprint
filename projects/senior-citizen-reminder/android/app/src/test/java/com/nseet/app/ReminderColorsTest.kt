@@ -112,6 +112,35 @@ class ReminderColorsTest {
         assertEquals(0xFFFFD06A.toInt(), ReminderColors.DARK[1])
     }
 
+    @Test fun lightPalette_usesBrightWarmColours() {
+        assertEquals(0xFFB07A00.toInt(), ReminderColors.colorForSlot(1, true)) // gold
+        assertEquals(0xFFD32F45.toInt(), ReminderColors.colorForSlot(3, true)) // coral
+        assertEquals(0xFFD9590B.toInt(), ReminderColors.colorForSlot(7, true)) // orange
+    }
+
+    @Test fun everyPaletteColour_hasContrastOnItsBackground() {
+        for (slot in 0 until ReminderColors.size) {
+            val light = ReminderColors.colorForSlot(slot, true)
+            val dark = ReminderColors.colorForSlot(slot, false)
+            assertTrue("light slot $slot", ReminderColors.contrast(light, 0xFFE6F2EE.toInt()) >= 3.0)
+            assertTrue("dark slot $slot", ReminderColors.contrast(dark, 0xFF081717.toInt()) >= 3.0)
+            assertTrue("chip slot $slot", ReminderColors.contrast(ReminderColors.lightChipInk(light), light) >= 3.0)
+        }
+    }
+
+    @Test fun warmLightColours_areBrightAndDistinct() {
+        val warm = listOf(1, 3, 7).map { ReminderColors.LIGHT[it] }
+        for (c in warm) {
+            val max = maxOf((c shr 16) and 255, (c shr 8) and 255, c and 255)
+            assertTrue("warm colour should not be dark", max >= 170)
+        }
+        for (i in warm.indices) for (j in i + 1 until warm.size) {
+            var d = 0
+            for (shift in listOf(16, 8, 0)) d += kotlin.math.abs(((warm[i] shr shift) and 255) - ((warm[j] shr shift) and 255))
+            assertTrue("warm colours $i and $j differ", d >= 60)
+        }
+    }
+
     // ------------------------------------------------------------ knob protection
 
     @Test fun knobTurn_neverChangesRunningReminders() {

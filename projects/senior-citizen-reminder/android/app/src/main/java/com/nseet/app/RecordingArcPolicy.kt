@@ -6,8 +6,10 @@ object RecordingArcPolicy {
     val MAX_VOICE_NOTE_MS: Long? = null
     const val LOOP_MS = 60_000L
 
+    /** Always the slot "Start reminder" will save, regardless of which existing reminder is selected. */
+    @Suppress("UNUSED_PARAMETER")
     fun slot(selectedId: String?, reminders: List<Reminder>): Int =
-        KnobSelection.dialSlot(selectedId, reminders)
+        ReminderColors.nextSlot(reminders)
 
     fun color(selectedId: String?, reminders: List<Reminder>, light: Boolean): Int =
         ReminderColors.colorForSlot(slot(selectedId, reminders), light)

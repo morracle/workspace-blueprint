@@ -72,6 +72,8 @@ abstract class BaseActivity : Activity() {
         AppLog.init(applicationContext)
         Ui.initFonts(applicationContext)
         store = Store(this)
+        CaregiverConsent.migrate(applicationContext)
+        UndoDeletes.init(applicationContext)
         reloadSettings()
         TapSound.init(applicationContext)
         TapSound.install(window, this)
@@ -325,10 +327,17 @@ abstract class BaseActivity : Activity() {
         cancelable: Boolean = true,
         widthFraction: Float = 0.9f,
         maxWidthDp: Float = 560f,
+        scrollable: Boolean = false,
     ): Dialog {
         val dialog = Dialog(this)
         val wrap = FrameLayout(this).apply { setPadding(dp(16f), dp(16f), dp(16f), dp(16f)) }
-        wrap.addView(content)
+        if (scrollable) {
+            val scroller = android.widget.ScrollView(this)
+            scroller.addView(content)
+            wrap.addView(scroller)
+        } else {
+            wrap.addView(content)
+        }
         dialog.setContentView(wrap)
         dialog.setCancelable(cancelable)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

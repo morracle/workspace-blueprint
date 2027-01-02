@@ -58,7 +58,38 @@ class DebugReceiver : BroadcastReceiver() {
                     msg = "created " + durations.size
                     open(context, Intent(context, MainActivity::class.java))
                 }
+                "setting" -> {
+                    val key = intent.getStringExtra("key") ?: ""
+                    if (key in listOf("durationControl", "mode", "voiceAnimation", "feedbackMode")) {
+                        store.saveSettings(store.loadSettings().update(key, value ?: ""))
+                        msg = "setting " + key + "=" + value
+                        open(context, Intent(context, MainActivity::class.java))
+                    } else msg = "unsupported setting"
+                }
+                "attach" -> {
+                    // Attach test fixtures previously placed in the app's cache directory.
+                    val list = store.loadReminders()
+                    val idx = list.indexOfFirst { it.status == "active" }
+                    if (idx >= 0) {
+                        var r = list[idx]
+                        val audio = java.io.File(context.cacheDir, "debug-audio.m4a")
+                        val video = java.io.File(context.cacheDir, "debug-video.mp4")
+                        if ((value == "audio" || value == "both") && audio.exists()) {
+                            audio.copyTo(store.audioFile(r.id), overwrite = true)
+                            r = r.copy(hasAudio = true, audioSeconds = 3)
+                        }
+                        if ((value == "video" || value == "both") && video.exists()) {
+                            video.copyTo(store.videoFile(r.id), overwrite = true)
+                            r = r.copy(hasVideo = true, videoSeconds = 3)
+                        }
+                        list[idx] = r
+                        store.saveReminders(list)
+                        msg = "attached audio=" + r.hasAudio + " video=" + r.hasVideo
+                    }
+                    open(context, Intent(context, MainActivity::class.java))
+                }
                 "clear" -> {
+                    UndoDeletes.init(context).discard()
                     for (r in store.loadReminders()) ReminderScheduler.cancel(context, r.id)
                     store.saveReminders(emptyList())
                     msg = "cleared"
