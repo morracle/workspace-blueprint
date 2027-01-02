@@ -1,5 +1,7 @@
 // apk-portal.mjs — dependency-free LAN download portal for the Nseet debug APK.
 // Serves the latest built APK (and a simple phone-friendly page) over Wi-Fi.
+// The APK's size and modified time are read on every request, so a rebuild is
+// picked up without restarting the portal.
 // Usage: node tools/apk-portal.mjs [port]
 import http from "node:http";
 import { createReadStream, statSync, existsSync } from "node:fs";
@@ -13,14 +15,16 @@ const APK_CANDIDATES = [
   path.join(workspace, "projects/senior-citizen-reminder/android/app/build/outputs/apk/debug/app-debug.apk"),
   path.join(process.env.USERPROFILE || "", "Downloads/Nseet-0.1.0-debug.apk"),
 ];
-const APK = APK_CANDIDATES.find((p) => p && existsSync(p));
+// Pick the APK on each request: the first candidate that exists right now.
+function currentApk() {
+  return APK_CANDIDATES.find((p) => p && existsSync(p));
+}
 const PORT = Number(process.argv[2] || process.env.APK_PORT || 8790);
 
-if (!APK) {
+if (!currentApk()) {
   console.error("APK not found. Build it first: tools\\verify.ps1 or run-build.bat");
   process.exit(1);
 }
-const size = statSync(APK).size;
 
 function lanAddresses() {
   const out = [];
@@ -33,7 +37,7 @@ function lanAddresses() {
   return out;
 }
 
-const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+const page = (size) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nseet APK download</title>
 <style>
@@ -61,18 +65,33 @@ const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname === "/" || url.pathname === "/index.html") {
       const host = req.headers.host?.split(":")[0] || "HOST";
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(PAGE.replaceAll("HOST", host));
+      const apk = currentApk();
+      if (!apk) {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("APK not found");
+        return;
+      }
+      const { size } = statSync(apk);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(page(size).replaceAll("HOST", host));
       return;
     }
     if (url.pathname === "/Nseet.apk") {
+      const apk = currentApk();
+      if (!apk) {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("APK not found");
+        return;
+      }
+      const st = statSync(apk);
       res.writeHead(200, {
         "Content-Type": "application/vnd.android.package-archive",
-        "Content-Length": size,
+        "Content-Length": st.size,
+        "Last-Modified": st.mtime.toUTCString(),
         "Content-Disposition": 'attachment; filename="Nseet-0.1.0-debug.apk"',
         "Cache-Control": "no-store",
       });
-      createReadStream(APK).pipe(res);
+      createReadStream(apk).pipe(res);
       console.log(`[${new Date().toISOString()}] APK downloaded by ${req.socket.remoteAddress}`);
       return;
     }
@@ -85,7 +104,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log("Nseet APK portal running");
-  console.log("  file:", APK);
+  console.log("  file:", currentApk());
   for (const { name, address } of lanAddresses()) {
     console.log(`  http://${address}:${PORT}/   (${name})`);
   }
