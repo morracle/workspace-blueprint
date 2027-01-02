@@ -1,6 +1,12 @@
 package com.nseet.app
 
 import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Typeface
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -167,10 +173,171 @@ class SettingsActivity : BaseActivity() {
         })
         val cg = card(radiusDp = 22f, borderColor = palette.glassBorder)
         cg.addView(toggleRow(RowDef.Toggle("caregiverEnabled", R.string.settings_caregiver, R.string.settings_caregiverHint)))
+        cg.addView(divider(), lp(top = 8f, bottom = 8f))
         cg.addView(choiceRow(RowDef.Choice("caregiverDelayMin", R.string.settings_caregiverDelay, options = listOf("5", "10", "15"), numeric = false, labelPrefix = "caregiverDelay")))
+        store.loadCaregiverStatus()?.let { st ->
+            val resId = if (st.ok) R.string.settings_caregiverStatusSent else R.string.settings_caregiverStatusFailed
+            val color = if (st.ok) palette.accent else palette.danger
+            val detail = st.channel + " · " + CaregiverAlert.formatTime(st.atMillis)
+            cg.addView(tv(s(resId, detail), 0.88f, true, color, Gravity.START).apply {
+                layoutParams = lp(top = 6f, bottom = 4f)
+            })
+        }
+        cg.addView(divider(), lp(top = 10f, bottom = 10f))
+        addTelegramCaregiverUi(cg)
+        cg.addView(divider(), lp(top = 12f, bottom = 10f))
+        addNtfyCaregiverUi(cg)
         col.addView(cg, lp(top = 4f))
     }
 
+
+
+    private fun addTelegramCaregiverUi(parent: LinearLayout) {
+        parent.addView(toggleRow(RowDef.Toggle("caregiverTelegramEnabled", R.string.settings_caregiverTelegram, R.string.settings_caregiverTelegramHint)))
+        if (!settings.caregiverTelegramEnabled) return
+
+        parent.addView(tv(s(R.string.settings_caregiverTelegramGuide), 0.9f, false, palette.inkSoft, Gravity.START).apply {
+            layoutParams = lp(top = 6f, bottom = 8f)
+        })
+
+        parent.addView(tv(s(R.string.settings_caregiverTelegramToken), 0.92f, true, palette.ink, Gravity.START).apply {
+            layoutParams = lp(top = 4f, bottom = 4f)
+        })
+        val tokenInput = EditText(this).apply {
+            hint = s(R.string.settings_caregiverTelegramTokenHint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(store.caregiverTelegramToken)
+            styleInput(this, 1.0f)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(e: Editable?) {
+                    store.caregiverTelegramToken = e?.toString() ?: ""
+                }
+            })
+        }
+        parent.addView(tokenInput, lp(bottom = 8f))
+
+        parent.addView(tv(s(R.string.settings_caregiverTelegramChatId), 0.92f, true, palette.ink, Gravity.START).apply {
+            layoutParams = lp(top = 4f, bottom = 4f)
+        })
+        val chatInput = EditText(this).apply {
+            hint = s(R.string.settings_caregiverTelegramChatIdHint)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText(settings.caregiverTelegramChatId)
+            styleInput(this, 1.0f)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(e: Editable?) {
+                    val v = e?.toString() ?: ""
+                    settings = settings.update("caregiverTelegramChatId", v)
+                    store.saveSettings(settings)
+                }
+            })
+        }
+        parent.addView(chatInput, lp(bottom = 10f))
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = lp(bottom = 4f)
+        }
+        val findBtn = button(s(R.string.settings_caregiverFindChat), Btn.PERI) {
+            val tok = store.caregiverTelegramToken
+            if (tok.isBlank()) {
+                toast(s(R.string.settings_caregiverTokenMissing))
+                return@button
+            }
+            toast(s(R.string.settings_caregiverFindingChat))
+            Thread {
+                val (chatId, _) = CaregiverAlert.findTelegramChatId(tok)
+                runOnUiThread {
+                    if (chatId != null) {
+                        chatInput.setText(chatId)
+                        settings = settings.update("caregiverTelegramChatId", chatId)
+                        store.saveSettings(settings)
+                        toast(s(R.string.settings_caregiverChatFound))
+                    } else {
+                        toast(s(R.string.settings_caregiverChatNotFound))
+                    }
+                }
+            }.start()
+        }
+        row.addView(findBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(8f)
+        })
+        val testBtn = button(s(R.string.settings_caregiverTest), Btn.GLASS) {
+            toast(s(R.string.settings_caregiverTestSending))
+            CaregiverAlert.sendTestTelegramAsync(this) { res ->
+                runOnUiThread {
+                    toast(s(if (res.ok) R.string.settings_caregiverTestSent else R.string.settings_caregiverTestFailed))
+                    rebuildSettings()
+                }
+            }
+        }
+        row.addView(testBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        parent.addView(row)
+    }
+
+    private fun addNtfyCaregiverUi(parent: LinearLayout) {
+        parent.addView(toggleRow(RowDef.Toggle("caregiverNtfyEnabled", R.string.settings_caregiverNtfy, R.string.settings_caregiverNtfyHint)))
+        if (!settings.caregiverNtfyEnabled) return
+
+        val topic = if (settings.caregiverNtfyTopic.length >= CaregiverAlert.MIN_NTFY_TOPIC_LENGTH) {
+            settings.caregiverNtfyTopic
+        } else {
+            val gen = CaregiverAlert.generateNtfyTopic()
+            settings = settings.update("caregiverNtfyTopic", gen)
+            store.saveSettings(settings)
+            gen
+        }
+
+        parent.addView(tv(s(R.string.settings_caregiverNtfyGuide), 0.9f, false, palette.inkSoft, Gravity.START).apply {
+            layoutParams = lp(top = 6f, bottom = 6f)
+        })
+
+        val topicBox = tv(topic, 0.96f, true, palette.gold, Gravity.CENTER).apply {
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+            background = Ui.solid(this@SettingsActivity, palette.goldSoft, 14f, 1.5f, palette.gold)
+            layoutParams = lp(bottom = 10f)
+        }
+        parent.addView(topicBox)
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = lp(bottom = 8f)
+        }
+        val copyBtn = button(s(R.string.settings_caregiverCopy), Btn.PERI) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("ntfy topic", topic))
+            toast(s(R.string.settings_caregiverCopied))
+        }
+        row.addView(copyBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(8f)
+        })
+        val shareBtn = button(s(R.string.settings_caregiverShare), Btn.GLASS) {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, s(R.string.settings_caregiverShareText, topic))
+            }
+            startActivity(Intent.createChooser(shareIntent, s(R.string.settings_caregiverShare)))
+        }
+        row.addView(shareBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        parent.addView(row)
+
+        val testBtn = button(s(R.string.settings_caregiverTest), Btn.GLASS) {
+            toast(s(R.string.settings_caregiverTestSending))
+            CaregiverAlert.sendTestNtfyAsync(this) { res ->
+                runOnUiThread {
+                    toast(s(if (res.ok) R.string.settings_caregiverTestSent else R.string.settings_caregiverTestFailed))
+                    rebuildSettings()
+                }
+            }
+        }
+        parent.addView(testBtn)
+    }
 
     private fun toggleRow(row: RowDef.Toggle): View {
         val wrap = LinearLayout(this).apply {
@@ -436,7 +603,11 @@ class SettingsActivity : BaseActivity() {
                 intent.putExtra(EXTRA_SCROLL, scroll.scrollY)
                 recreate()
             }
-            "defaultDuration", "feedbackMode", "durationControl", "voiceAnimation", "knobSound" -> {
+            "defaultDuration", "feedbackMode", "durationControl", "voiceAnimation", "knobSound", "caregiverEnabled", "caregiverDelayMin", "caregiverTelegramEnabled", "caregiverNtfyEnabled" -> {
+                if (key == "caregiverNtfyEnabled" && value == true && settings.caregiverNtfyTopic.length < CaregiverAlert.MIN_NTFY_TOPIC_LENGTH) {
+                    settings = settings.update("caregiverNtfyTopic", CaregiverAlert.generateNtfyTopic())
+                    store.saveSettings(settings)
+                }
                 // Choice chips must reflect the new selection immediately without
                 // recreating the whole Activity; rebuild the list in place.
                 palette = paletteFor(settings)

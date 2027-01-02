@@ -1,0 +1,7 @@
+{
+  "name": "nseet-tools",
+  "private": true,
+  "devDependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

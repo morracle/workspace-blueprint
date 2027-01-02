@@ -890,6 +890,8 @@ class MainActivity : BaseActivity() {
             return
         }
         stopSpeaking()
+        // Play start haptic/click BEFORE opening the mic so the recording stays clean.
+        hapticOneShot(control = FeedbackPolicy.Control.VOICE_RECORD_START)
         try {
             val out = store.pendingAudioFile()
             if (out.exists()) out.delete()
@@ -902,7 +904,8 @@ class MainActivity : BaseActivity() {
             rec.setAudioSource(MediaRecorder.AudioSource.MIC)
             rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            rec.setAudioEncodingBitRate(64_000)
+            rec.setAudioChannels(1)
+            rec.setAudioEncodingBitRate(96_000)
             rec.setAudioSamplingRate(44_100)
             rec.setOutputFile(out.absolutePath)
             rec.prepare()
@@ -913,7 +916,6 @@ class MainActivity : BaseActivity() {
             startVoiceMeter()
             updateMicUi()
             applyHint(s(R.string.composer_recordingVoice), "ok")
-            hapticOneShot(control = FeedbackPolicy.Control.VOICE_RECORD_START)
         } catch (e: Exception) {
             AppLog.e("VoiceNote", "start recording failed", e)
             try {
@@ -1139,32 +1141,18 @@ class MainActivity : BaseActivity() {
     private fun openCamera() {
         if (!settings.videoEnabled) return
         stopSpeaking()
-        // Camera button press: vibration only; the soft click (TapSound) is the tap sound.
         hapticOneShot(sound = false)
-        // Give the camera a writable content Uri owned by Nseet. Without EXTRA_OUTPUT the
-        // emulator camera fails with "No valid video file descriptor".
-        val captureUri = Uri.parse(CaptureProvider.URI)
         try {
             store.pendingVideoFile().delete()
         } catch (_: Exception) {
         }
         captureWithOutput = true
-        val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
-            putExtra(MediaStore.EXTRA_DURATION_LIMIT, MAX_VIDEO_SECONDS)
-            putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0)
-            putExtra(MediaStore.EXTRA_OUTPUT, captureUri)
-            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            clipData = android.content.ClipData.newRawUri("video", captureUri)
-        }
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQ_VIDEO)
-        } catch (e: ActivityNotFoundException) {
-            AppLog.e("Camera", "no video-capture activity", e)
-            applyHint(s(R.string.composer_cameraUnsupported), "error")
-        } catch (e: SecurityException) {
-            AppLog.e("Camera", "camera permission denied", e)
-            applyHint(s(R.string.composer_cameraDenied), "error")
+            startActivityForResult(Intent(this, VideoRecorderActivity::class.java), REQ_VIDEO)
+        } catch (e: Exception) {
+            AppLog.e("Camera", "failed to open built-in recorder", e)
+            applyHint(s(R.string.composer_cameraError), "error")
         }
     }
 

@@ -3,9 +3,9 @@ package com.nseet.app
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -14,31 +14,32 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Full-screen "Time to check" alarm. Shown by ReminderReceiver (notification full-screen
- * intent / direct start) or by MainActivity's tick. Plays the feedback chosen in Settings:
- * chime + vibration, spoken words, everything plus video, or chime only.
+ * Full-screen "Time to check" alarm. Plays feedback strictly sequentially via
+ * [AlarmSequencePolicy]: gentle vibration, clean glass chime (res/raw/alert_glass.ogg
+ * at 0.75 player volume, leaving system volume untouched), then voice note, speech,
+ * or video after the chime ends. Requests transient audio focus and releases it
+ * afterwards, and repeats slowly every 30 s while undismissed.
  */
 class AlarmActivity : BaseActivity() {
     private var reminderId: String? = null
-    private var tone: ToneGenerator? = null
+    private var activeReminder: Reminder? = null
+    private var chimePlayer: MediaPlayer? = null
     private var voicePlayer: MediaPlayer? = null
+    private var focusRequest: AudioFocusRequest? = null
     private val handler = Handler(Looper.getMainLooper())
-    private var beepsLeft = 0
+    private var sequenceToken = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ReminderScheduler.cancelNotification(this)
 
-        // Show over the lock screen and keep the screen on while the alarm is visible.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -59,13 +60,14 @@ class AlarmActivity : BaseActivity() {
             finish()
             return
         }
-        // Mark as fired so the app's tick loop does not open the alarm repeatedly.
+        activeReminder = reminder
         if (!reminder.fired) {
             val fired = reminder.copy(fired = true)
             store.saveReminders(reminders.map { if (it.id == fired.id) fired else it })
+            activeReminder = fired
         }
         buildUi(reminder)
-        playFeedback(reminder)
+        startAlarmSequence(reminder)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -91,7 +93,6 @@ class AlarmActivity : BaseActivity() {
         }
         scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         root.addView(scroll)
-        // Make the whole screen talk to TalkBack / read-aloud as the alarm dialog.
         root.contentDescription = s(R.string.alarm_title)
         setContentView(root)
 
@@ -137,13 +138,15 @@ class AlarmActivity : BaseActivity() {
 
         if (reminder.hasAudio) {
             val playNote = hugeButton("▶  " + s(R.string.btn_playVoice), Btn.PERI) {
-                playVoiceNote(reminder, loop = false, replaceAlarm = true)
-                readAloud(s(R.string.btn_playVoice))
+                playManualVoiceReplay(reminder)
             }
             card.addView(playNote, lp(bottom = 12f))
         }
         if (reminder.hasVideo) {
-            val watch = hugeButton("▶  " + s(R.string.btn_watchVideo), Btn.PERI) { openVideo(reminder) }
+            val watch = hugeButton("▶  " + s(R.string.btn_watchVideo), Btn.PERI) {
+                stopAlert()
+                openVideo(reminder)
+            }
             card.addView(watch, lp(bottom = 12f))
         }
         val done = hugeButton(s(R.string.btn_done), Btn.PRIMARY) { finishWithDone(reminder) }
@@ -151,8 +154,6 @@ class AlarmActivity : BaseActivity() {
         card.addView(done, lp(bottom = 12f))
         val snooze = hugeButton(s(R.string.btn_snooze), Btn.GLASS) { finishWithSnooze(reminder) }
         card.addView(snooze)
-
-        readAloud(s(R.string.alarm_spoken, reminder.task))
     }
 
     private fun finishWithDone(reminder: Reminder) {
@@ -182,54 +183,179 @@ class AlarmActivity : BaseActivity() {
         finish()
     }
 
-    // ---------------------------------------------------------------- feedback
+    // ---------------------------------------------------------------- sequential controller
 
-    private fun playFeedback(reminder: Reminder) {
+    private fun startAlarmSequence(reminder: Reminder) {
+        stopAlert()
         val mode = settings.feedbackMode
         val channels = FeedbackPolicy.forAlarm(mode)
+        val plan = AlarmSequencePolicy.planCycle(
+            channels = channels,
+            hasAudio = reminder.hasAudio,
+            autoOpenVideo = mode == "both_video" && reminder.hasVideo,
+            readAloud = settings.readAloud,
+        )
+        if (plan.steps.isEmpty()) return
+        val token = ++sequenceToken
+        AppLog.i("Alarm", "sequence start: " + plan.steps.joinToString("->"))
+        runStep(reminder, plan, 0, token)
+    }
 
-        if (channels.chime) startChime()
-        if (channels.vibration) vibratePattern()
-        if (reminder.hasAudio) {
-            // The recorded voice note is the message: loop it as the alarm sound
-            // instead of reading the (possibly auto-numbered) title aloud.
-            playVoiceNote(reminder, loop = true, replaceAlarm = false)
-        } else if (channels.speech) {
-            speak(s(R.string.alarm_spoken, reminder.task))
+    private fun runStep(reminder: Reminder, plan: AlarmSequencePolicy.CyclePlan, index: Int, token: Int) {
+        if (token != sequenceToken || isFinishing) return
+        if (index >= plan.steps.size) {
+            releaseAudioFocus()
+            val repeatMs = plan.repeatAfterMs
+            if (repeatMs != null) {
+                handler.postDelayed({
+                    if (token == sequenceToken && !isFinishing) {
+                        runStep(reminder, plan, 0, token)
+                    }
+                }, repeatMs)
+            }
+            return
         }
-        if (mode == "both_video" && reminder.hasVideo) {
-            handler.postDelayed({ if (!isFinishing) openVideo(reminder) }, 350L)
+
+        val step = plan.steps[index]
+        val advance: (Long) -> Unit = { delayMs ->
+            if (token == sequenceToken && !isFinishing) {
+                if (delayMs <= 0L) {
+                    runStep(reminder, plan, index + 1, token)
+                } else {
+                    handler.postDelayed({ runStep(reminder, plan, index + 1, token) }, delayMs)
+                }
+            }
+        }
+
+        if (AlarmSequencePolicy.needsAudioFocus(step)) {
+            requestAudioFocus(AudioAttributes.USAGE_ALARM)
+        }
+
+        when (step) {
+            AlarmSequencePolicy.Step.VIBRATE -> {
+                vibrateGentle()
+                // If followed immediately by CHIME, start chime right away (vibration finishes ~0.6s
+                // while chime is 2.8s, keeping vibration completely separate from speech/voice).
+                // If followed directly by SPEECH/VOICE_NOTE (no chime), wait for vibration to finish.
+                val next = plan.steps.getOrNull(index + 1)
+                val waitMs = if (next == AlarmSequencePolicy.Step.CHIME) 0L else 700L
+                advance(waitMs)
+            }
+            AlarmSequencePolicy.Step.CHIME -> {
+                val next = plan.steps.getOrNull(index + 1)
+                val gapMs = if (next == AlarmSequencePolicy.Step.CHIME) {
+                    AlarmSequencePolicy.CHIME_GAP_MS
+                } else {
+                    AlarmSequencePolicy.POST_CHIME_GAP_MS
+                }
+                playGlassChime { advance(gapMs) }
+            }
+            AlarmSequencePolicy.Step.VOICE_NOTE -> {
+                playVoiceNoteOnce(reminder, AudioAttributes.USAGE_ALARM) { advance(0L) }
+            }
+            AlarmSequencePolicy.Step.SPEECH -> {
+                var advanced = false
+                val doneOnce = {
+                    if (!advanced) {
+                        advanced = true
+                        advance(0L)
+                    }
+                }
+                // Fallback timeout in case TTS engine never invokes onDone.
+                handler.postDelayed({ if (token == sequenceToken) doneOnce() }, 12_000L)
+                speak(s(R.string.alarm_spoken, reminder.task)) {
+                    if (token == sequenceToken) doneOnce()
+                }
+            }
+            AlarmSequencePolicy.Step.VIDEO -> {
+                stopAlert()
+                if (!isFinishing) openVideo(reminder)
+            }
         }
     }
 
-    private fun playVoiceNote(reminder: Reminder, loop: Boolean, replaceAlarm: Boolean) {
-        stopVoiceNote()
-        val file = store.audioFile(reminder.id)
-        if (!file.exists()) return
-        if (replaceAlarm) {
-            // Manual replay: silence the repeating alarm chime/vibration first.
-            handler.removeCallbacksAndMessages(null)
+    private fun playManualVoiceReplay(reminder: Reminder) {
+        stopAlert()
+        val token = ++sequenceToken
+        requestAudioFocus(AudioAttributes.USAGE_MEDIA)
+        playVoiceNoteOnce(reminder, AudioAttributes.USAGE_MEDIA) {
+            if (token == sequenceToken) releaseAudioFocus()
+        }
+    }
+
+    private fun playGlassChime(onComplete: () -> Unit) {
+        stopChime()
+        try {
+            val mp = MediaPlayer()
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            val afd = resources.openRawResourceFd(R.raw.alert_glass)
+            mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            mp.isLooping = false
+            mp.setVolume(AlarmSequencePolicy.CHIME_VOLUME, AlarmSequencePolicy.CHIME_VOLUME)
+            mp.setOnCompletionListener {
+                stopChime()
+                onComplete()
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                stopChime()
+                onComplete()
+                true
+            }
+            mp.prepare()
+            mp.start()
+            chimePlayer = mp
+        } catch (e: Exception) {
+            AppLog.e("Alarm", "glass chime failed", e)
+            stopChime()
+            onComplete()
+        }
+    }
+
+    private fun stopChime() {
+        val mp = chimePlayer
+        chimePlayer = null
+        if (mp != null) {
             try {
-                tone?.stopTone()
-                tone?.release()
+                if (mp.isPlaying) mp.stop()
             } catch (_: Exception) {
             }
-            tone = null
-            beepsLeft = 0
-            stopSpeaking()
+            try {
+                mp.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun playVoiceNoteOnce(reminder: Reminder, usage: Int, onComplete: () -> Unit) {
+        stopVoiceNote()
+        val file = store.audioFile(reminder.id)
+        if (!file.exists()) {
+            onComplete()
+            return
         }
         try {
             val mp = MediaPlayer()
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(if (loop) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA)
+                    .setUsage(usage)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
             mp.setDataSource(file.absolutePath)
-            mp.isLooping = loop
+            mp.isLooping = false
+            mp.setOnCompletionListener {
+                stopVoiceNote()
+                onComplete()
+            }
             mp.setOnErrorListener { _, _, _ ->
                 stopVoiceNote()
+                onComplete()
                 true
             }
             mp.prepare()
@@ -238,6 +364,7 @@ class AlarmActivity : BaseActivity() {
         } catch (e: Exception) {
             AppLog.e("Alarm", "voice note playback failed", e)
             stopVoiceNote()
+            onComplete()
         }
     }
 
@@ -256,31 +383,10 @@ class AlarmActivity : BaseActivity() {
         }
     }
 
-    private fun startChime() {
-        try {
-            tone = ToneGenerator(AudioManager.STREAM_ALARM, 92)
-        } catch (_: Exception) {
-            tone = null
-            return
-        }
-        beepsLeft = 6
-        alarmBeep()
-    }
-
-    private fun alarmBeep() {
-        if (beepsLeft <= 0 || isFinishing) return
-        beepsLeft--
-        try {
-            tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 450)
-        } catch (_: Exception) {
-        }
-        handler.postDelayed({ alarmBeep() }, 850L)
-    }
-
-    private fun vibratePattern() {
+    private fun vibrateGentle() {
         try {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            val pattern = longArrayOf(0L, 700L, 250L, 700L, 250L, 700L)
+            val pattern = AlarmSequencePolicy.GENTLE_VIBRATION_PATTERN
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
             } else {
@@ -291,14 +397,43 @@ class AlarmActivity : BaseActivity() {
         }
     }
 
-    private fun stopAlert() {
-        handler.removeCallbacksAndMessages(null)
+    private fun requestAudioFocus(usage: Int) {
+        if (focusRequest != null) return
         try {
-            tone?.stopTone()
-            tone?.release()
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(usage)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                .setOnAudioFocusChangeListener { change ->
+                    if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                        stopAlert()
+                    }
+                }
+                .build()
+            am.requestAudioFocus(req)
+            focusRequest = req
         } catch (_: Exception) {
         }
-        tone = null
+    }
+
+    private fun releaseAudioFocus() {
+        val req = focusRequest ?: return
+        focusRequest = null
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.abandonAudioFocusRequest(req)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopAlert() {
+        sequenceToken++
+        handler.removeCallbacksAndMessages(null)
+        stopChime()
         stopVoiceNote()
         stopSpeaking()
         try {
@@ -306,6 +441,7 @@ class AlarmActivity : BaseActivity() {
             vibrator.cancel()
         } catch (_: Exception) {
         }
+        releaseAudioFocus()
     }
 
     override fun onDestroy() {

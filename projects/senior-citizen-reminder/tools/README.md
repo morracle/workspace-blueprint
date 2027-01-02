@@ -110,7 +110,7 @@ If a terminal was opened before setup finished, run `. .\tools\android-env.ps1` 
 **B is the main option (Morad, 2027-01-02).** At the start of each build round, briefly say you're going with B (recommended) and that A is available, then go ahead with B without waiting. Only offer the A/B choice and wait when Morad asks for something different, such as checking a single change on his phone.
 
 - **A. Separate test build per change:** each fix gets its own quick build, test run and APK on the download page. Use it when you want to try each change on the phone as it lands.
-- **B. Continuous build-to-fix (main, recommended):** the bot keeps fixing and re-testing internally (`verify.ps1 -Fast` in between, full gate at the end) without publishing in-between builds, and only one final clean build goes to the download page once every known issue is fixed.
+- **B. Continuous build-to-fix (main, recommended):** While working, only -Fast builds (no tests). The full test suite, smoke test and emulator checks run once, on the final build. Fix anything that fails, then re-run only what is needed until clean, and publish only one final clean build to the download page.
 
 
 
@@ -159,9 +159,34 @@ powershell -ExecutionPolicy Bypass -File tools\phone-install.ps1 -Pair -PairAddr
 
 The pairing code and addresses are not stored.
 
+### Pair with QR code (recommended)
+
+On the phone: turn on **Developer options**, open **Wireless debugging**, tap **Pair device with QR code**, then scan the QR code that opens on the PC:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\pair-phone.ps1
+```
+
+The phone and PC must be on the same Wi-Fi network. Once paired, `adb` normally reconnects to the phone on its own over mDNS later, so future builds only need `tools\phone-install.ps1`. The manual 6-digit code flow (`phone-install.ps1 -Pair ...`) remains available as a fallback.
+
+
 ## 2-minute phone check
 
 1. Sounds: turn the knob and listen for the step sound; start a reminder and hear the confirmation.
 2. Knob: set a time, then tap a running reminder card and check the knob shows that reminder in its colour. Tap "New reminder" to go back.
 3. Short reminder: start the shortest reminder and wait for it to ring, with the screen off.
 4. Video: record a short video from "Record video", start the reminder, then tap "Watch video" and check it plays, centred.
+
+## Online caregiver alerts (Telegram & ntfy)
+
+Off by default. Both options are free and send alerts directly from the phone over HTTPS without a cloud backend.
+
+- **Telegram:**
+  1. Open Telegram, message `@BotFather`, send `/newbot`, and copy the bot token.
+  2. In Nseet **Settings → Caregiver**, turn on **Caregiver alert** and **Telegram alert**, and paste the token (stored in app-private prefs and never logged).
+  3. Have the caregiver open the bot in Telegram and tap **Start**.
+  4. In Nseet, tap **Find chat ID**, then tap **Send test alert** to confirm delivery.
+- **ntfy (backup / no account):**
+  1. Turn on **Caregiver alert** and **ntfy push alert** in Nseet **Settings → Caregiver**. Nseet generates a random private topic (30 characters).
+  2. Install the free **ntfy** app on the caregiver's phone and subscribe to that topic (use **Copy** or **Share** in Nseet).
+  3. Tap **Send test alert** in Nseet to confirm the push arrives.

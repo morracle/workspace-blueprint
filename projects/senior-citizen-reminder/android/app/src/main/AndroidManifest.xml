@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -48,6 +50,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".VideoRecorderActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".AlarmActivity"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -62,13 +69,6 @@
         <receiver
             android:name=".CaregiverReceiver"
             android:exported="false" />
-
-        <!-- Camera recordings are written straight into Nseet's pending video file. -->
-        <provider
-            android:name=".CaptureProvider"
-            android:authorities="com.nseet.app.capture"
-            android:exported="false"
-            android:grantUriPermissions="true" />
 
         <receiver
             android:name=".BootReceiver"

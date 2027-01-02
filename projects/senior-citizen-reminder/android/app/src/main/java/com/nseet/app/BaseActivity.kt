@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -45,6 +46,7 @@ abstract class BaseActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
+    private var speechDoneCallback: (() -> Unit)? = null
 
     override fun attachBaseContext(newBase: Context) {
         val prefs = newBase.applicationContext.getSharedPreferences("nseet", Context.MODE_PRIVATE)
@@ -464,30 +466,60 @@ abstract class BaseActivity : Activity() {
     }
 
     /** Speak text via Android TTS (used by read-aloud and the alarm's spoken mode). */
-    fun speak(text: String) {
-        if (text.isBlank()) return
+    fun speak(text: String, onDone: (() -> Unit)? = null) {
+        if (text.isBlank()) {
+            onDone?.invoke()
+            return
+        }
         pendingSpeech = text
+        speechDoneCallback = onDone
+        val fireDone: () -> Unit = {
+            val cb = speechDoneCallback
+            speechDoneCallback = null
+            if (cb != null) runOnUiThread { cb() }
+        }
+        val installListener: (TextToSpeech) -> Unit = { engine ->
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) { fireDone() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { fireDone() }
+                override fun onError(utteranceId: String?, errorCode: Int) { fireDone() }
+            })
+        }
         if (tts == null) {
             tts = TextToSpeech(applicationContext) { status ->
                 ttsReady = status == TextToSpeech.SUCCESS
                 if (ttsReady) {
-                    applySpeechLanguage()
+                    tts?.let(installListener)
                     val langOk = applySpeechLanguage()
-                    pendingSpeech?.let { say ->
-                        if (langOk) tts?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "nseet")
-                        pendingSpeech = null
+                    val say = pendingSpeech
+                    pendingSpeech = null
+                    if (say != null && langOk) {
+                        val r = tts?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "nseet")
+                        if (r != TextToSpeech.SUCCESS) fireDone()
+                    } else if (say != null) {
+                        fireDone()
                     }
+                } else {
+                    pendingSpeech = null
+                    fireDone()
                 }
             }
         } else if (ttsReady) {
             try {
+                tts?.let(installListener)
                 if (!applySpeechLanguage()) {
                     pendingSpeech = null
+                    fireDone()
                     return
                 }
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nseet")
+                val r = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nseet")
                 pendingSpeech = null
+                if (r != TextToSpeech.SUCCESS) fireDone()
             } catch (_: Exception) {
+                pendingSpeech = null
+                fireDone()
             }
         }
     }
@@ -509,6 +541,7 @@ abstract class BaseActivity : Activity() {
 
     fun stopSpeaking() {
         pendingSpeech = null
+        speechDoneCallback = null
         try {
             tts?.stop()
         } catch (_: Exception) {

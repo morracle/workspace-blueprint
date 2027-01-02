@@ -16,7 +16,7 @@ const val MIN_MINUTES = 5
 const val MAX_MINUTES = 120
 const val STEP_MINUTES = 5
 const val SNOOZE_MINUTES = 5
-const val MAX_VIDEO_SECONDS = 10
+const val MAX_VIDEO_SECONDS = 60
 
 fun clampMinutes(value: Int): Int {
     val stepped = (value / STEP_MINUTES.toDouble()).roundToInt() * STEP_MINUTES
@@ -140,6 +140,10 @@ data class Settings(
     val caregiverPhone: String = "",
     /** Minutes after a reminder fires before the caregiver is alerted: 5, 10 or 15. */
     val caregiverDelayMin: Int = 10,
+    val caregiverTelegramEnabled: Boolean = false,
+    val caregiverTelegramChatId: String = "",
+    val caregiverNtfyEnabled: Boolean = false,
+    val caregiverNtfyTopic: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("lang", lang)
@@ -163,6 +167,10 @@ data class Settings(
         put("caregiverEnabled", caregiverEnabled)
         put("caregiverPhone", caregiverPhone)
         put("caregiverDelayMin", caregiverDelayMin)
+        put("caregiverTelegramEnabled", caregiverTelegramEnabled)
+        put("caregiverTelegramChatId", caregiverTelegramChatId)
+        put("caregiverNtfyEnabled", caregiverNtfyEnabled)
+        put("caregiverNtfyTopic", caregiverNtfyTopic)
     }
 
     /** Returns new settings with one key changed (or unchanged if the value is invalid). */
@@ -188,6 +196,10 @@ data class Settings(
         "caregiverEnabled" -> if (value is Boolean) copy(caregiverEnabled = value) else this
         "caregiverPhone" -> if (value is String) copy(caregiverPhone = value.filter { it.isDigit() || it == '+' }.take(20)) else this
         "caregiverDelayMin" -> (if (value is Number) value.toInt() else value.toString().toIntOrNull())?.takeIf { it in listOf(5, 10, 15) }?.let { copy(caregiverDelayMin = it) } ?: this
+        "caregiverTelegramEnabled" -> if (value is Boolean) copy(caregiverTelegramEnabled = value) else this
+        "caregiverTelegramChatId" -> if (value is String) copy(caregiverTelegramChatId = value.trim().filter { it.isDigit() || it == '-' }.take(32)) else this
+        "caregiverNtfyEnabled" -> if (value is Boolean) copy(caregiverNtfyEnabled = value) else this
+        "caregiverNtfyTopic" -> if (value is String) copy(caregiverNtfyTopic = value.trim().filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(64)) else this
         else -> this
     }
 
@@ -207,6 +219,8 @@ data class Settings(
         "videoEnabled" -> videoEnabled
         "knobEnabled" -> knobEnabled
         "caregiverEnabled" -> caregiverEnabled
+        "caregiverTelegramEnabled" -> caregiverTelegramEnabled
+        "caregiverNtfyEnabled" -> caregiverNtfyEnabled
         else -> false
     }
 
@@ -235,7 +249,7 @@ data class Settings(
             for (key in listOf(
                 "highContrast", "clearFont", "moreSpacing", "biggerButtons", "reduceMotion",
                 "vibrateOnTap", "readAloud", "voiceEnabled", "videoEnabled", "knobEnabled",
-                "caregiverEnabled",
+                "caregiverEnabled", "caregiverTelegramEnabled", "caregiverNtfyEnabled",
             )) {
                 if (raw.has(key) && raw.opt(key) is Boolean) s = s.update(key, raw.optBoolean(key))
             }
@@ -245,6 +259,8 @@ data class Settings(
             }
             if (raw.has("caregiverPhone")) s = s.update("caregiverPhone", raw.optString("caregiverPhone", ""))
             if (raw.has("caregiverDelayMin")) s = s.update("caregiverDelayMin", raw.optInt("caregiverDelayMin", 10))
+            if (raw.has("caregiverTelegramChatId")) s = s.update("caregiverTelegramChatId", raw.optString("caregiverTelegramChatId", ""))
+            if (raw.has("caregiverNtfyTopic")) s = s.update("caregiverNtfyTopic", raw.optString("caregiverNtfyTopic", ""))
             return s
         }
     }
@@ -362,6 +378,8 @@ fun remainingFor(reminder: Reminder, now: Long): RemainingText {
 class Store(context: Context) {
     private val appContext: Context = context.applicationContext
     private val prefs = appContext.getSharedPreferences("nseet", Context.MODE_PRIVATE)
+    /** Separate app-private prefs for secrets (e.g. Telegram bot token); never exported in logs. */
+    private val secretPrefs = appContext.getSharedPreferences("nseet_secrets", Context.MODE_PRIVATE)
 
     fun loadSettings(): Settings = try {
         if (prefs.contains(KEY_SETTINGS)) Settings.fromJson(JSONObject(prefs.getString(KEY_SETTINGS, "{}") ?: "{}")) else Settings()
@@ -455,6 +473,33 @@ class Store(context: Context) {
         }
     }
 
+    /** Telegram bot token: stored only in app-private secret prefs, never logged. */
+    var caregiverTelegramToken: String
+        get() = secretPrefs.getString(KEY_TELEGRAM_TOKEN, "") ?: ""
+        set(value) {
+            secretPrefs.edit().putString(KEY_TELEGRAM_TOKEN, value.trim()).apply()
+        }
+
+    data class CaregiverStatus(val ok: Boolean, val channel: String, val atMillis: Long)
+
+    fun recordCaregiverStatus(ok: Boolean, channel: String, atMillis: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putBoolean(KEY_CG_STATUS_OK, ok)
+            .putString(KEY_CG_STATUS_CHANNEL, channel)
+            .putLong(KEY_CG_STATUS_AT, atMillis)
+            .apply()
+    }
+
+    fun loadCaregiverStatus(): CaregiverStatus? {
+        val at = prefs.getLong(KEY_CG_STATUS_AT, 0L)
+        if (at <= 0L) return null
+        return CaregiverStatus(
+            ok = prefs.getBoolean(KEY_CG_STATUS_OK, false),
+            channel = prefs.getString(KEY_CG_STATUS_CHANNEL, "") ?: "",
+            atMillis = at,
+        )
+    }
+
     /** Monotonic counter used to give untitled reminders distinct numbers. */
     fun nextTaskNumber(): Int {
         val n = prefs.getInt(KEY_TASK_SEQ, 0) + 1
@@ -472,5 +517,9 @@ class Store(context: Context) {
         const val KEY_EXACT_ASKED = "nseet.exactAsked.v1"
         const val KEY_NOTIF_ASKED = "nseet.notifAsked.v1"
         const val KEY_TASK_SEQ = "nseet.taskSeq.v1"
+        private const val KEY_TELEGRAM_TOKEN = "nseet.telegramBotToken.v1"
+        private const val KEY_CG_STATUS_OK = "nseet.cgStatusOk.v1"
+        private const val KEY_CG_STATUS_CHANNEL = "nseet.cgStatusChannel.v1"
+        private const val KEY_CG_STATUS_AT = "nseet.cgStatusAt.v1"
     }
 }
