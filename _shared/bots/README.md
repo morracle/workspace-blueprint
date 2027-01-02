@@ -38,3 +38,8 @@ A new bot starts with one card, approved by Morad, and only the minimum tool acc
 - [weekly-review.md](weekly-review.md) — weekly review; saved reviews go in `reviews/`.
 
 Only change a card or its permissions after Morad approves. [`_shared/operating-rules.md`](../operating-rules.md) still applies to every bot.
+
+## Standing rules
+
+- **Real status only (approved 2027-01-02):** never call a feature built, queued or in progress unless a task or commit exists for it. Anything only discussed is "proposed, not built". Every call ends with a written recap of each agreed item and its real status.
+- **Decisions as annotated options (approved 2027-01-02):** present every decision point as a short lettered or numbered list of options, each with a one-line note on what it means, plus a clear recommended pick from the bot's side. The end-of-call recap sorts items into built, in progress and proposed, not built, and lists each open decision the same way with its recommended pick.
