@@ -206,3 +206,11 @@ Defaults used on the branch until Morad decides: woody tick, Start reminder play
 2. Should Start reminder play the two-knock confirm?
 3. Add the faint background grid, or keep Nseet's soft glows?
 4. Add a "Knob sound" setting, or keep one fixed tick?
+
+## Decisions by Morad (2027-01-02)
+
+- **Glass look: approved.** The background stays as shown in the review pictures (soft glows kept, no grid).
+- **Knob sound: Woody and Glassy** (plus Off). Woody stays the default. **Soft is removed from the knob choices**; a saved "Soft" value loads as Woody.
+- **Soft is the app-wide tap sound.** The soft click replaces the Android system click on every button press, menu/navigation item, toggle, list item, dropdown and key. The system click is switched off on every view of each activity and dialog window. One central hook (TapSound.kt, a window callback) plays it, so no sound code is copied onto buttons. It uses the knob gating (feedback mode chime channel, ringer normal) and a 60 ms rate limit. The knob and its steppers keep their own ticks and do not play the soft click; Start reminder keeps the two-knock instead of the soft click. There is no separate tap-sound setting, so the existing feedback settings apply.
+- **Settings dropdowns (added by Morad on 2027-01-02):** every multi-choice setting is a dropdown instead of a row of option buttons, to save space. The closed field shows the current value and opens a glass list dialog with large rows (64 dp+, 76 dp with Bigger buttons); the current option is marked with a mint ring and a check. On/off settings stay switches. The soft click plays when a dropdown opens and when an item is picked. Screenshots: design_assets/nseet-glass-v2/v3before-settings-dark-{en,ar}.png, v3after-settings-dark-{en,ar}.png, v3after-settings-dropdown-open-dark-en.png.
+- Still open: keep the Start two-knock (kept as built), keep the Knob sound setting (kept), merge into main (not merged).

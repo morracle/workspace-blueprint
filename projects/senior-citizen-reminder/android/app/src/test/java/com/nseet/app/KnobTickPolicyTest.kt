@@ -98,7 +98,34 @@ class KnobTickPolicyTest {
         assertEquals("woody", Settings().knobSound)
         assertEquals("glassy", Settings().update("knobSound", "glassy").knobSound)
         assertEquals("woody", Settings().update("knobSound", "loud").knobSound)
-        val json = Settings(knobSound = "soft").toJson()
-        assertEquals("soft", Settings.fromJson(json).knobSound)
+        val json = Settings(knobSound = "glassy").toJson()
+        assertEquals("glassy", Settings.fromJson(json).knobSound)
+    }
+
+    @Test fun settings_savedSoftKnobSound_migratesToWoody() {
+        // 2027-01-02: Soft left the knob choices and became the app-wide tap sound.
+        val json = org.json.JSONObject().put("knobSound", "soft")
+        assertEquals("woody", Settings.fromJson(json).knobSound)
+        assertEquals("woody", Settings.fromJson(org.json.JSONObject().put("knobSound", "loud")).knobSound)
+        assertEquals("off", Settings.fromJson(org.json.JSONObject().put("knobSound", "off")).knobSound)
+        assertEquals("glassy", Settings.fromJson(org.json.JSONObject().put("knobSound", "glassy")).knobSound)
+        assertEquals("woody", Settings().update("knobSound", "soft").knobSound)
+        assertEquals(listOf("woody", "glassy", "off"), Settings.ENUMS["knobSound"])
+    }
+
+    @Test fun tapClick_followsKnobSoundGating() {
+        for (mode in listOf("chime_vibrate", "chime_only", "both_video")) {
+            assertTrue(mode, FeedbackPolicy.forTapClick(mode, ringerNormal = true))
+            assertFalse(mode, FeedbackPolicy.forTapClick(mode, ringerNormal = false))
+        }
+        assertFalse(FeedbackPolicy.forTapClick("spoken", ringerNormal = true))
+        assertFalse(FeedbackPolicy.forTapClick("weird", ringerNormal = true))
+    }
+
+    @Test fun tapClick_rateLimiter_dropsFastTaps() {
+        val l = TickRateLimiter(60L)
+        assertTrue(l.allow(1000L, atEnd = false))
+        assertFalse(l.allow(1030L, atEnd = false))
+        assertTrue(l.allow(1060L, atEnd = false))
     }
 }

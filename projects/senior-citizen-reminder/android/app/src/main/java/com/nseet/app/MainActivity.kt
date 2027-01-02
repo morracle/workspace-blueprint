@@ -546,6 +546,9 @@ class MainActivity : BaseActivity() {
         btnMore = stepButton("+  " + s(R.string.composer_increase)) {
             setKnobMinutes(knobMinutes + STEP_MINUTES)
         }
+        // Steppers tick like the knob, so they skip the app-wide soft tap click.
+        btnLess.tag = TapSound.SKIP_TAG
+        btnMore.tag = TapSound.SKIP_TAG
         steppers.addView(btnLess, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6f) })
         steppers.addView(btnMore, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6f) })
         knobWrap.addView(steppers)
@@ -606,6 +609,8 @@ class MainActivity : BaseActivity() {
         card.addView(durationOff)
 
         val save = hugeButton("✓  " + s(R.string.btn_save), Btn.GOLD) { saveReminder() }
+        // Start reminder plays the two-knock confirm instead of the soft tap click.
+        save.tag = TapSound.SKIP_TAG
         card.addView(save, lp(top = 20f))
 
         // ---- lists

@@ -37,3 +37,11 @@ The same files are also in `tools/shots/` (gitignored).
 - Buttons: chunky keys with a darker bottom lip (Record voice, Start reminder, Done).
 - Knob: recessed dark well behind the numeral, gradient rim, static specular highlight at the upper left.
 - High contrast: unchanged flat look with white borders.
+
+## Glass v3 (2027-01-02): Settings dropdowns
+
+Morad asked for every multi-choice setting to become a dropdown. **v3before** = glass v2 Settings with option chips; **v3after** = dropdowns.
+
+- v3before-settings-dark-en.png, v3before-settings-dark-ar.png
+- v3after-settings-dark-en.png, v3after-settings-dark-ar.png
+- v3after-settings-dropdown-open-dark-en.png: the Language dropdown open.

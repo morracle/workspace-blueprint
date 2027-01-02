@@ -75,6 +75,20 @@ object FeedbackPolicy {
     }
 
     /**
+     * Sound for the app-wide soft tap click (buttons, menus, toggles, dropdowns).
+     * Same sound rule as the knob ticks: the mode's chime channel (silent in
+     * [MODE_SPOKEN]) and the phone ringer in normal mode. The knob sound choice
+     * does not affect taps; tap vibration stays with [forTap].
+     */
+    fun forTapClick(mode: String, ringerNormal: Boolean): Boolean = forAlarm(mode).chime && ringerNormal
+
+    /** Knob choices offered in Settings (2027-01-02: Woody, Glassy, Off; Soft became the tap sound). */
+    val KNOB_CHOICES = listOf(KNOB_WOODY, KNOB_GLASSY, KNOB_OFF)
+
+    /** A saved knob sound of "soft" (or anything unknown) becomes the Woody default. */
+    fun migrateKnobSound(saved: String): String = if (saved in KNOB_CHOICES) saved else KNOB_WOODY
+
+    /**
      * Playback rate for a tick. Like the Really Good Scale intro's rising run, the
      * pitch goes up one semitone (x2^(1/12), about +6%) per 5-minute step, and the
      * run repeats every [KNOB_RISE_CYCLE] steps so the range stays capped

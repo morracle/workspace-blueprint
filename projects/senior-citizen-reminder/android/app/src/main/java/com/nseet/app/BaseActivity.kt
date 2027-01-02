@@ -73,6 +73,8 @@ abstract class BaseActivity : Activity() {
         Ui.initFonts(applicationContext)
         store = Store(this)
         reloadSettings()
+        TapSound.init(applicationContext)
+        TapSound.install(window, this)
     }
 
     /** Re-read settings, rebuild the palette and apply system bar colours. */
@@ -335,6 +337,7 @@ abstract class BaseActivity : Activity() {
         dialog.setOnShowListener {
             val w = minOf((resources.displayMetrics.widthPixels * widthFraction).toInt(), dp(maxWidthDp))
             dialog.window?.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+            TapSound.install(dialog.window, this)
         }
         return dialog
     }

@@ -133,7 +133,7 @@ data class Settings(
     val defaultDuration: Int = 30,
     val feedbackMode: String = "chime_vibrate",
     val voiceAnimation: String = "jelly",
-    /** Knob tick sound: woody (default), soft, glassy, or off. */
+    /** Knob tick sound: woody (default), glassy, or off. A saved "soft" loads as woody. */
     val knobSound: String = "woody",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
@@ -206,7 +206,7 @@ data class Settings(
             "durationControl" to listOf("rotary", "steppers", "both", "number"),
             "feedbackMode" to listOf("chime_vibrate", "spoken", "both_video", "chime_only"),
             "voiceAnimation" to listOf("jelly", "liquid", "light", "breath", "glow"),
-            "knobSound" to listOf("woody", "soft", "glassy", "off"),
+            "knobSound" to listOf("woody", "glassy", "off"),
         )
         val DEFAULT_DURATION_OPTIONS = listOf(15, 30, 45, 60, 90, 120)
         val TEXT_SIZE_SP = mapOf("small" to 16f, "medium" to 18f, "large" to 21f, "xlarge" to 24f)
@@ -216,7 +216,8 @@ data class Settings(
             if (raw == null) return Settings()
             var s = Settings()
             for ((key, allowed) in ENUMS) {
-                val v = raw.optString(key, "")
+                var v = raw.optString(key, "")
+                if (key == "knobSound" && v.isNotEmpty()) v = FeedbackPolicy.migrateKnobSound(v)
                 if (v in allowed) s = s.update(key, v)
             }
             for (key in listOf(

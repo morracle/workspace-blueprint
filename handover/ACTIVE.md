@@ -80,3 +80,12 @@ tool: "Grok Bot"
 - Did the 2026-12-31 build work on the real phone (voice note record/playback, alarm playback)?
 - Should the new build be restaged to `Downloads` and the portal restarted now or after review?
 - The Really Good Scale intro knock sound is now confirmed from Morad's screen recording, so that earlier request is closed.
+
+## Update 2027-01-02: soft tap click, knob Woody/Glassy, Settings dropdowns
+
+- Morad reviewed the glass build on his phone. Decisions: glass look approved (background as shown); knob offers Woody (default), Glassy and Off; the Soft click is now the app-wide tap sound instead of the Android system click. He also asked for every multi-choice setting to become a dropdown.
+- Code: new TapSound.kt (central window hook, system click off, soft click with knob gating and 60 ms rate limit; knob, steppers and Start skipped). KnobSound/FeedbackPolicy/Model: knob choices woody/glassy/off, saved "soft" loads as woody. SettingsActivity: multi-choice rows are dropdowns (closed field shows the value, glass list dialog); switches unchanged.
+- verify.ps1: VERIFY OK, 41/41 unit tests (VoiceParser 18, FeedbackPolicy 8, KnobTickPolicy 15). Debug APK rebuilt and installed on emulator-5554.
+- Emulator logcat: soft click on Settings, camera, switches, dropdown open and pick; Start plays only the two-knock confirm; knob plays woody and glassy with no soft click.
+- Screenshots: design_assets/nseet-glass-v2/v3before-settings-dark-{en,ar}.png, v3after-settings-dark-{en,ar}.png, v3after-settings-dropdown-open-dark-en.png.
+- Not merged. Still open: Start two-knock and Knob sound setting kept as built; older questions on record animations and the Dec 31 phone test.

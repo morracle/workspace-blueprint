@@ -554,6 +554,29 @@ class KnobView(context: Context) : View(context) {
 }
 
 /** Pill toggle switch, drawn to match the glass theme (mirrors .switch in styles.css). */
+/** Downward chevron drawn at the end of a closed dropdown field. */
+class ChevronView(context: Context) : View(context) {
+    lateinit var palette: Palette
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        paint.strokeWidth = 3f * density
+        paint.color = if (::palette.isInitialized) palette.accent else Color.WHITE
+        val path = Path()
+        path.moveTo(w * 0.22f, h * 0.38f)
+        path.lineTo(w * 0.50f, h * 0.66f)
+        path.lineTo(w * 0.78f, h * 0.38f)
+        canvas.drawPath(path, paint)
+    }
+}
+
 class SwitchView(context: Context) : View(context) {
     var checked: Boolean = false
         set(value) {

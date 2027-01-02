@@ -75,7 +75,7 @@ class SettingsActivity : BaseActivity() {
                     "knobSound",
                     R.string.settings_knobSound,
                     hint = R.string.settings_knobSoundHint,
-                    options = listOf("woody", "soft", "glassy", "off"),
+                    options = listOf("woody", "glassy", "off"),
                 ),
             ),
             R.string.settings_group_animations to listOf(
@@ -205,6 +205,11 @@ class SettingsActivity : BaseActivity() {
         return wrap
     }
 
+    /**
+     * Multi-choice setting as a dropdown (2027-01-02: Morad asked for every choice to be a
+     * dropdown to save space). The closed field shows the current value; tapping it opens a
+     * glass dialog listing the options as large rows. On/off settings stay switches.
+     */
     private fun choiceRow(row: RowDef.Choice): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -217,69 +222,116 @@ class SettingsActivity : BaseActivity() {
                 layoutParams = lp(top = 3f)
             })
         }
-        val flow = FlowLayout(this).apply {
-            hGap = dp(10f)
-            vGap = dp(10f)
-            layoutParams = lp(top = 12f)
+        val current = currentValue(row)
+        val currentLabel = optionText(row, current)
+        val field = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(if (settings.biggerButtons) 76f else 64f)
+            setPadding(dp(20f), dp(10f), dp(16f), dp(10f))
+            background = Ui.pressable(
+                this@SettingsActivity,
+                if (palette.glassFx) WellDrawable(palette, density, 18f) else Ui.solid(this@SettingsActivity, palette.well, 18f, 2f, palette.glassBorder),
+                palette.accentSoft,
+            )
+            contentDescription = s(row.label) + ": " + currentLabel
+            layoutParams = lp(top = 10f)
+            setOnClickListener { openDropdown(row) }
         }
-        val current = when {
-            row.numeric -> settings.defaultDuration.toString()
-            row.key == "lang" -> settings.lang
-            row.key == "mode" -> settings.mode
-            row.key == "textSize" -> settings.textSize
-            row.key == "durationControl" -> settings.durationControl
-            row.key == "feedbackMode" -> settings.feedbackMode
-            row.key == "voiceAnimation" -> settings.voiceAnimation
-            row.key == "knobSound" -> settings.knobSound
-            else -> ""
+        field.addView(tv(currentLabel, 1.08f, true, palette.ink, Gravity.START).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+        field.addView(ChevronView(this).apply {
+            palette = this@SettingsActivity.palette
+            layoutParams = LinearLayout.LayoutParams(dp(26f), dp(26f)).apply { marginStart = dp(12f) }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+        wrap.addView(field)
+        return wrap
+    }
+
+    private fun currentValue(row: RowDef.Choice): String = when {
+        row.numeric -> settings.defaultDuration.toString()
+        row.key == "lang" -> settings.lang
+        row.key == "mode" -> settings.mode
+        row.key == "textSize" -> settings.textSize
+        row.key == "durationControl" -> settings.durationControl
+        row.key == "feedbackMode" -> settings.feedbackMode
+        row.key == "voiceAnimation" -> settings.voiceAnimation
+        row.key == "knobSound" -> settings.knobSound
+        else -> ""
+    }
+
+    private fun optionText(row: RowDef.Choice, option: String): String = if (row.numeric) {
+        formatDuration(option.toInt(), lang)
+    } else {
+        s(optionLabel(row.key, row.labelPrefix, option))
+    }
+
+    /** Glass popup list for one multi-choice setting. */
+    private fun openDropdown(row: RowDef.Choice) {
+        val current = currentValue(row)
+        val card = dialogCard()
+        card.addView(tv(s(row.label), 1.2f, true, palette.ink, Gravity.START).apply {
+            layoutParams = lp(bottom = 12f)
+            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroller = ScrollView(this).apply {
+            isFillViewport = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
+        scroller.addView(list)
+        card.addView(scroller)
+        val dialog = cardDialog(card, widthFraction = 0.92f)
         for (option in row.options) {
             val selected = option == current
-            val label = if (row.numeric) {
-                formatDuration(option.toInt(), lang)
-            } else {
-                s(optionLabel(row.key, row.labelPrefix, option))
-            }
+            val label = optionText(row, option)
             val value: Any = if (row.numeric) option.toInt() else option
-            val chip = TextView(this).apply {
-                text = label
-                gravity = Gravity.CENTER
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                includeFontPadding = false
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, baseSp * 0.98f)
-                typeface = Ui.typeface(true, settings.clearFont)
-                setTextColor(if (selected) palette.accent else palette.ink)
-                minimumHeight = dp(if (settings.biggerButtons) 66f else 54f)
-                setPadding(dp(18f), dp(10f), dp(18f), dp(10f))
+                minimumHeight = dp(if (settings.biggerButtons) 76f else 64f)
+                setPadding(dp(18f), dp(10f), dp(16f), dp(10f))
                 background = Ui.pressable(
                     this@SettingsActivity,
                     if (selected) {
-                        Ui.gradient(
-                            this@SettingsActivity,
-                            withAlpha(palette.accent, 0.30f),
-                            withAlpha(palette.accent, 0.12f),
-                            100f, 2f, palette.accent,
-                        )
+                        Ui.gradient(this@SettingsActivity, withAlpha(palette.accent, 0.30f), withAlpha(palette.accent, 0.12f), 18f, 3f, palette.accent)
                     } else {
-                        Ui.solid(this@SettingsActivity, palette.well, 100f, 2f, palette.glassBorderSoft)
+                        Ui.solid(this@SettingsActivity, palette.well, 18f, 2f, palette.glassBorderSoft)
                     },
                     palette.accentSoft,
                 )
-                if (selected) contentDescription = label + " ✓"
+                contentDescription = if (selected) label + " ✓" else label
+                layoutParams = lp(bottom = 10f)
                 setOnClickListener {
                     selectionFeedback()
+                    dialog.dismiss()
                     if (!selected) changeSetting(row.key, value)
                 }
-                layoutParams = ViewGroup.MarginLayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
             }
-            flow.addView(chip)
+            item.addView(tv(label, 1.08f, true, if (selected) palette.accent else palette.ink, Gravity.START).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
+            if (selected) {
+                item.addView(tv("✓", 1.15f, true, palette.accent, Gravity.CENTER).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10f) }
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+            }
+            list.addView(item)
         }
-        wrap.addView(flow)
-        return wrap
+        val cancel = button(s(R.string.common_cancel), Btn.GHOST) { dialog.dismiss() }
+        cancel.layoutParams = lp(top = 4f)
+        card.addView(cancel)
+        dialog.show()
+        AppLog.i("NseetUI", "dropdown opened key=" + row.key + " current=" + current + " options=" + row.options.size)
     }
 
     private fun optionLabel(key: String, prefix: String?, option: String): Int = when (key) {
@@ -304,7 +356,6 @@ class SettingsActivity : BaseActivity() {
             else -> R.string.settings_feedbackMode_chime_vibrate
         }
         "knobSound" -> when (option) {
-            "soft" -> R.string.settings_knobSound_soft
             "glassy" -> R.string.settings_knobSound_glassy
             "off" -> R.string.settings_knobSound_off
             else -> R.string.settings_knobSound_woody
